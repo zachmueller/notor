@@ -120,7 +120,7 @@ describe("getContextWindow", () => {
 	});
 });
 
-describe("getContextWindow — 5.5-series / Fable 5.1 entries", () => {
+describe("getContextWindow — 5.5-series / Fable 5.1 / Fable 5.2 entries", () => {
 	beforeEach(() => resetModelLimits());
 
 	const bedrockIds = [
@@ -130,6 +130,8 @@ describe("getContextWindow — 5.5-series / Fable 5.1 entries", () => {
 		"global.anthropic.claude-sonnet-5-5",
 		"us.anthropic.claude-fable-5-1",
 		"global.anthropic.claude-fable-5-1",
+		"us.anthropic.claude-fable-5-2",
+		"global.anthropic.claude-fable-5-2",
 		"us.anthropic.claude-haiku-5-5",
 		"global.anthropic.claude-haiku-5-5",
 	];
@@ -157,7 +159,7 @@ describe("getContextWindow — 5.5-series / Fable 5.1 entries", () => {
 	});
 
 	it("gives direct-API aliases a 1M base window with no beta", () => {
-		for (const id of ["claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-1", "claude-haiku-5-5"]) {
+		for (const id of ["claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-1", "claude-fable-5-2", "claude-haiku-5-5"]) {
 			expect(getContextWindow(id)).toBe(1_000_000);
 			expect(getExtendedContextBeta(id, true)).toBeUndefined();
 		}
@@ -176,6 +178,11 @@ describe("getContextWindow — 5.5-series / Fable 5.1 entries", () => {
 			input_price_per_1k: 0.0001,
 			output_price_per_1k: 0.0005,
 		});
+		expect(getModelMetadata("global.anthropic.claude-fable-5-2")).toMatchObject({
+			display_name: "Claude Fable 5.2",
+			input_price_per_1k: 0.008,
+			output_price_per_1k: 0.040,
+		});
 	});
 });
 
@@ -186,6 +193,11 @@ describe("getContextWindow — new non-Anthropic Bedrock profiles", () => {
 		expect(getContextWindow("us.openai.gpt-6.1-sol")).toBe(1_000_000);
 		expect(getContextWindow("us.xai.grok-4.7")).toBe(500_000);
 		expect(getContextWindow("global.moonshotai.kimi-k3")).toBe(1_000_000);
+		expect(getContextWindow("us.openai.gpt-6.1-terra")).toBe(1_050_000);
+		expect(getContextWindow("global.openai.gpt-6.2-astra")).toBe(1_050_000);
+		expect(getContextWindow("us.openai.gpt-6.2-sol")).toBe(1_050_000);
+		expect(getContextWindow("us.moonshotai.kimi-k3.1")).toBe(1_000_000);
+		expect(getContextWindow("global.moonshotai.kimi-k3.1")).toBe(1_000_000);
 		expect(getContextWindow("us.zai.glm-5.3")).toBe(1_000_000);
 		expect(getContextWindow("global.zai.glm-5.3")).toBe(1_000_000);
 		// No 1M beta variant for non-Anthropic models.

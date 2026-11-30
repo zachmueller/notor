@@ -120,6 +120,13 @@ const MODEL_METADATA: Record<string, ModelMetadataEntry> = {
 		output_price_per_1k: 0.050,
 		display_name: "Claude Fable 5.1",
 	},
+	// Fable 5.2 — successor to Fable 5.1 at a lower list rate ($8/$40 per MTok).
+	"claude-fable-5-2": {
+		context_window: 1_000_000,
+		input_price_per_1k: 0.008,
+		output_price_per_1k: 0.040,
+		display_name: "Claude Fable 5.2",
+	},
 	// Haiku 5.5 bills prompts over 100K tokens at a higher tier ($0.50/$2.50
 	// per MTok); the rates here are the ≤100K tier.
 	"claude-haiku-5-5": {
@@ -592,6 +599,33 @@ const MODEL_METADATA: Record<string, ModelMetadataEntry> = {
 		input_price_per_1k: 0.010, // verify (Anthropic list rate; geo profiles may add ~10%)
 		output_price_per_1k: 0.050, // verify
 		display_name: "Claude Fable 5.1",
+		extended_context: {
+			context_window: 1_000_000,
+			beta_flag: "context-1m-2025-08-07",
+			default: true,
+		},
+	},
+
+	// Claude Fable 5.2 — live converse probes (2026-11): the 1M beta is accepted
+	// and thinking.type=enabled is rejected ("use adaptive") → effort mode. The
+	// model card requires data-retention mode aws_review and lists no Bedrock
+	// rate yet, so the Anthropic list rate is used.
+	"us.anthropic.claude-fable-5-2": {
+		context_window: 200_000,
+		input_price_per_1k: 0.008, // verify (Anthropic list rate; geo profiles may add ~10%)
+		output_price_per_1k: 0.040, // verify
+		display_name: "Claude Fable 5.2",
+		extended_context: {
+			context_window: 1_000_000,
+			beta_flag: "context-1m-2025-08-07",
+			default: true,
+		},
+	},
+	"global.anthropic.claude-fable-5-2": {
+		context_window: 200_000,
+		input_price_per_1k: 0.008, // verify (Anthropic list rate; geo profiles may add ~10%)
+		output_price_per_1k: 0.040, // verify
+		display_name: "Claude Fable 5.2",
 		extended_context: {
 			context_window: 1_000_000,
 			beta_flag: "context-1m-2025-08-07",
@@ -1142,6 +1176,39 @@ const MODEL_METADATA: Record<string, ModelMetadataEntry> = {
 		input_price_per_1k: 0.002, // verify pricing
 		output_price_per_1k: 0.010, // verify pricing
 	},
+	// GPT-6.1 Terra / GPT-6.2 Astra / GPT-6.2 Sol — 1.05M context; ≤272K-input
+	// Standard rates from the AWS model cards (2026-11). Prompts over 272K bill
+	// at the long-context tier (2× input), which a flat rate can't express.
+	"us.openai.gpt-6.1-terra": {
+		context_window: 1_050_000,
+		input_price_per_1k: 0.0011, // verify pricing
+		output_price_per_1k: 0.0055, // verify pricing
+	},
+	"global.openai.gpt-6.1-terra": {
+		context_window: 1_050_000,
+		input_price_per_1k: 0.001, // verify pricing
+		output_price_per_1k: 0.005, // verify pricing
+	},
+	"us.openai.gpt-6.2-astra": {
+		context_window: 1_050_000,
+		input_price_per_1k: 0.0088, // verify pricing
+		output_price_per_1k: 0.044, // verify pricing
+	},
+	"global.openai.gpt-6.2-astra": {
+		context_window: 1_050_000,
+		input_price_per_1k: 0.008, // verify pricing
+		output_price_per_1k: 0.040, // verify pricing
+	},
+	"us.openai.gpt-6.2-sol": {
+		context_window: 1_050_000,
+		input_price_per_1k: 0.0022, // verify pricing
+		output_price_per_1k: 0.011, // verify pricing
+	},
+	"global.openai.gpt-6.2-sol": {
+		context_window: 1_050_000,
+		input_price_per_1k: 0.002, // verify pricing
+		output_price_per_1k: 0.010, // verify pricing
+	},
 
 	// -----------------------------------------------------------------------
 	// AWS Bedrock — xAI inference profiles
@@ -1182,6 +1249,19 @@ const MODEL_METADATA: Record<string, ModelMetadataEntry> = {
 		context_window: 1_000_000,
 		input_price_per_1k: 0.003, // verify pricing
 		output_price_per_1k: 0.015, // verify pricing
+	},
+	// Kimi K3.1 Pro - Highspeed — 1M context; Standard-tier rates from the AWS
+	// model card (2026-11). Same Converse caveat as K3 (strip prior-turn
+	// reasoning blocks). The card also lists an in. (India) geo profile.
+	"us.moonshotai.kimi-k3.1": {
+		context_window: 1_000_000,
+		input_price_per_1k: 0.0044, // verify pricing
+		output_price_per_1k: 0.022, // verify pricing
+	},
+	"global.moonshotai.kimi-k3.1": {
+		context_window: 1_000_000,
+		input_price_per_1k: 0.004, // verify pricing
+		output_price_per_1k: 0.020, // verify pricing
 	},
 
 	// -----------------------------------------------------------------------

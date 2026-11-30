@@ -210,14 +210,15 @@ describe("getThinkingMode", () => {
 		}
 	});
 
-	// Opus 5.5 / Sonnet 5.5 / Fable 5.1 / Haiku 5.5 reject thinking.type=enabled
-	// ("use adaptive") on Bedrock (live converse probe, 2026-10) — "effort", and
-	// thinking is offered.
-	it("is 'effort' (and supported) for Opus 5.5 / Sonnet 5.5 / Fable 5.1 / Haiku 5.5", () => {
+	// Opus 5.5 / Sonnet 5.5 / Fable 5.1 / Haiku 5.5 (2026-10) and Fable 5.2
+	// (2026-11) reject thinking.type=enabled ("use adaptive") on Bedrock (live
+	// converse probes) — "effort", and thinking is offered.
+	it("is 'effort' (and supported) for Opus 5.5 / Sonnet 5.5 / Fable 5.1 / Fable 5.2 / Haiku 5.5", () => {
 		const ids = [
 			"claude-opus-5-5",
 			"claude-sonnet-5-5",
 			"claude-fable-5-1",
+			"claude-fable-5-2",
 			"claude-haiku-5-5",
 			"us.anthropic.claude-opus-5-5",
 			"global.anthropic.claude-opus-5-5",
@@ -225,6 +226,8 @@ describe("getThinkingMode", () => {
 			"global.anthropic.claude-sonnet-5-5",
 			"us.anthropic.claude-fable-5-1",
 			"global.anthropic.claude-fable-5-1",
+			"us.anthropic.claude-fable-5-2",
+			"global.anthropic.claude-fable-5-2",
 			"us.anthropic.claude-haiku-5-5",
 			"global.anthropic.claude-haiku-5-5",
 		];
