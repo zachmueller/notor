@@ -154,7 +154,10 @@ function makeDeps(displayManager: ConversationManager): WorkflowExecutorDeps {
 			getConfig: () => ({ model_id: "m1", use_extended_context: false }),
 			getProvider: () => ({}),
 		},
-		systemPromptBuilder: { assemble: vi.fn(async () => "system") },
+		systemPromptBuilder: {
+			assemble: vi.fn(async () => "system"),
+			assembleParts: vi.fn(async () => ({ prompt: "system", cachePrefixLength: 6 })),
+		},
 		dispatcher: { dispatch: vi.fn(), makePartialToolCallHandler: () => () => {} },
 		historyManager: {
 			appendMessage: vi.fn(async () => {}),

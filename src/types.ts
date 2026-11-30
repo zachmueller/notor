@@ -503,6 +503,12 @@ export type LLMProviderType = "local" | "bedrock" | "anthropic" | "openai";
 /** AWS Bedrock authentication method. */
 export type AWSAuthMethod = "profile" | "keys";
 
+/**
+ * Prompt caching for Claude models on Bedrock and the Anthropic API: off, or
+ * on with a 5-minute or 1-hour cache lifetime. Unset means the default (5m).
+ */
+export type PromptCachingMode = "off" | "5m" | "1h";
+
 /** Configuration for a single LLM provider connection. */
 export interface LLMProviderConfig {
 	/** Unique instance identifier (immutable after creation). */
@@ -525,6 +531,8 @@ export interface LLMProviderConfig {
 	model_id?: string | null;
 	/** Whether to use the extended (1M) context window beta for the selected model. */
 	use_extended_context?: boolean;
+	/** Prompt caching for Claude models (Bedrock and Anthropic only). Unset = "5m". */
+	prompt_caching?: PromptCachingMode;
 	/** Cached model list from last fetch. */
 	model_cache?: ModelInfo[] | null;
 	/** When the model list was last fetched (ISO 8601). */
@@ -573,6 +581,12 @@ export interface ModelPreset {
 	use_extended_context: boolean;
 	/** Thinking/reasoning level for this preset (null = off/disabled). */
 	thinking_level: string | null;
+	/**
+	 * Prompt caching override for requests made with this preset. Unset/null =
+	 * use the provider's setting. Read from the preset's current definition at
+	 * request time.
+	 */
+	prompt_caching?: PromptCachingMode | null;
 }
 
 // ---------------------------------------------------------------------------

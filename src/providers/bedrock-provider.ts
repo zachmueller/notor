@@ -22,7 +22,7 @@
  */
 
 import type { App } from "obsidian";
-import type { LLMProviderConfig, ModelInfo } from "../types";
+import type { LLMProviderConfig, ModelInfo, PromptCachingMode } from "../types";
 import type {
 	ChatMessage,
 	LLMProvider,
@@ -50,6 +50,7 @@ import {
 	ConverseStreamCommand,
 } from "@aws-sdk/client-bedrock-runtime";
 import type {
+	CachePointBlock,
 	ContentBlock,
 	ConverseStreamCommandInput,
 	ConverseStreamCommandOutput,
@@ -68,6 +69,12 @@ import {
 import { fromIni } from "@aws-sdk/credential-providers";
 import { sanitizeToolCallId } from "./tool-call-id";
 import { fromBedrockUsage } from "./token-usage";
+import {
+	isPromptCachingRejected,
+	recordPromptCachingRejected,
+	resolvePromptCaching,
+	splitSystemText,
+} from "./prompt-cache";
 
 const log = logger("BedrockProvider");
 
@@ -131,16 +138,26 @@ function mapToBedrockBlock(block: MediaContentBlock): ContentBlock {
 
 function toBedrockMessages(
 	messages: ChatMessage[]
-): { system: SystemContentBlock[]; messages: BedrockMessage[] } {
+): { system: SystemContentBlock[]; messages: BedrockMessage[]; systemCacheIndex?: number } {
 	const system: SystemContentBlock[] = [];
 	const bedrockMessages: BedrockMessage[] = [];
+	// Where a system cachePoint would go: after the first system message's
+	// stable prefix (see prompt-cache.ts).
+	let systemCacheIndex: number | undefined;
 
 	for (const msg of messages) {
 		if (msg.role === "system") {
 			const text = typeof msg.content === "string"
 				? msg.content
 				: (() => { throw new Error("Expected string content for system message"); })();
-			system.push({ text });
+			if (systemCacheIndex === undefined) {
+				const [stable, volatile] = splitSystemText(text, msg.cache_prefix_length);
+				system.push({ text: stable });
+				systemCacheIndex = system.length;
+				if (volatile !== undefined) system.push({ text: volatile });
+			} else {
+				system.push({ text });
+			}
 			continue;
 		}
 
@@ -220,7 +237,28 @@ function toBedrockMessages(
 		roles: bedrockMessages.map((m) => m.role),
 	});
 
-	return { system, messages: bedrockMessages };
+	return { system, messages: bedrockMessages, systemCacheIndex };
+}
+
+/**
+ * Add prompt-cache points (Claude only): after the tool definitions, after
+ * the stable system prefix, and at the end of the conversation. Mutates
+ * `input`. Prompts below the model's minimum cacheable size are just not
+ * cached — Bedrock doesn't reject them.
+ */
+export function addBedrockCachePoints(
+	input: ConverseStreamCommandInput,
+	systemCacheIndex: number | undefined,
+	ttl: "5m" | "1h",
+): void {
+	const point = (): { cachePoint: CachePointBlock } => ({ cachePoint: { type: "default", ttl } });
+	const tools = input.toolConfig?.tools;
+	if (tools && tools.length > 0) tools.push(point());
+	if (input.system && systemCacheIndex !== undefined) {
+		input.system.splice(systemCacheIndex, 0, point());
+	}
+	const last = input.messages?.[input.messages.length - 1];
+	if (last?.content && last.content.length > 0) last.content.push(point());
 }
 
 /**
@@ -252,6 +290,8 @@ function toBedrockToolConfig(
  */
 export class BedrockProvider implements LLMProvider {
 	private readonly region: string;
+	/** Prompt caching setting from the provider config (unset = default 5m). */
+	private readonly promptCaching: PromptCachingMode | undefined;
 	private readonly profile: string | undefined;
 	private readonly authMethod: "profile" | "keys";
 	private readonly instanceId: string;
@@ -260,6 +300,7 @@ export class BedrockProvider implements LLMProvider {
 	private bedrockClient: BedrockClient | null = null;
 
 	constructor(config: LLMProviderConfig, app: App) {
+		this.promptCaching = config.prompt_caching;
 		this.region = config.region || DEFAULT_REGION;
 		this.profile = config.aws_profile || undefined;
 		this.authMethod = config.aws_auth_method || "profile";
@@ -434,7 +475,7 @@ export class BedrockProvider implements LLMProvider {
 			model: options.model,
 			useExtendedContext: options.use_extended_context,
 		};
-		const { system, messages: bedrockMessages } =
+		const { system, messages: bedrockMessages, systemCacheIndex } =
 			toBedrockMessages(messages);
 
 		const input: ConverseStreamCommandInput = {
@@ -457,6 +498,16 @@ export class BedrockProvider implements LLMProvider {
 		const toolConfig = toBedrockToolConfig(tools);
 		if (toolConfig) {
 			input.toolConfig = toolConfig;
+		}
+
+		// Prompt caching (Claude only; other Bedrock models cache implicitly or not
+		// at all, and reject explicit cachePoint blocks on Converse).
+		const cacheMode = resolvePromptCaching(this.promptCaching, options.prompt_caching);
+		const cachingApplied = cacheMode !== "off"
+			&& options.model.includes("anthropic")
+			&& !isPromptCachingRejected(options.model);
+		if (cachingApplied) {
+			addBedrockCachePoints(input, systemCacheIndex, cacheMode);
 		}
 
 		// Inject the 1M context beta header when the extended variant is selected,
@@ -598,6 +649,22 @@ export class BedrockProvider implements LLMProvider {
 			) {
 				throw new ProviderError(
 					"The 1M context beta flag was rejected by Bedrock. The beta may have been updated or revoked — check for a plugin update.",
+					"bedrock",
+					"PROVIDER_ERROR",
+					e instanceof Error ? e : undefined,
+					errDetails
+				);
+			}
+			if (
+				cachingApplied &&
+				errName === "ValidationException" &&
+				/cachePoint|cache point|prompt caching|caching is not supported/i.test(errMsg)
+			) {
+				// The model doesn't take cache points (or not where we put them).
+				// Stop sending them for this model; the next send goes uncached.
+				recordPromptCachingRejected(options.model);
+				throw new ProviderError(
+					`Bedrock rejected prompt caching for "${options.model}". Notor will stop requesting it for this model — send your message again.`,
 					"bedrock",
 					"PROVIDER_ERROR",
 					e instanceof Error ? e : undefined,

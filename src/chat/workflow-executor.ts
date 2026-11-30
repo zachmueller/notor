@@ -59,6 +59,7 @@ import { canonicalToolName } from "../tools/tool-aliases";
 import { buildAttachmentSnapshot, resolveAttachment, type Attachment } from "../context/attachment";
 import type { ApprovalOverride } from "./tool-policy";
 import type { CacheUsage } from "../providers/token-usage";
+import { presetPromptCaching } from "../providers/prompt-cache";
 
 const log = logger("WorkflowExecutor");
 
@@ -1086,7 +1087,8 @@ export class WorkflowExecutor {
 			session.parsedConfigs = parsedConfigs;
 
 			const autoContext = buildAutoContextBlock(this.deps.app, this.deps.getSettings());
-			const systemPrompt = await this.deps.systemPromptBuilder.assemble(
+			const promptCaching = presetPromptCaching(session.selection.presetName, this.deps.getSettings().model_presets);
+			const { prompt: systemPrompt, cachePrefixLength } = await this.deps.systemPromptBuilder.assembleParts(
 				mode,
 				toolDefinitions,
 				undefined, // vaultRuleContent — now handled via cached stripped content
@@ -1115,7 +1117,8 @@ export class WorkflowExecutor {
 			// 4. Convert to ChatMessage format
 			const chatMessages = toChatMessages(
 				contextResult.messages,
-				systemPrompt
+				systemPrompt,
+				cachePrefixLength,
 			);
 
 			// 5. Send to LLM, retrying transient failures (network drop,
@@ -1137,6 +1140,7 @@ export class WorkflowExecutor {
 						model: session.modelId,
 						abort_signal: abortController.signal,
 						use_extended_context: session.useExtendedContext,
+						...(promptCaching && { prompt_caching: promptCaching }),
 					});
 					const turn = {
 						textContent: "",

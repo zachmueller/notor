@@ -9,6 +9,7 @@ import { secretIdForApiKey } from "../../utils/secrets";
 import type { LLMProviderConfig } from "../../types";
 import { updateProvider } from "../helpers";
 import { renderConnectionTestButton } from "./connection-test";
+import { renderPromptCachingSetting } from "./provider-prompt-caching";
 import { renderDeleteProviderButton } from "./provider-add";
 import type { SettingsContext } from "./context";
 
@@ -35,6 +36,8 @@ export function renderAnthropicProviderSection(
 						// SecretComponent writes directly to SecretStorage.
 					})
 		);
+
+	renderPromptCachingSetting(groupEl, provider, ctx);
 
 	renderConnectionTestButton(groupEl, provider.id, ctx);
 

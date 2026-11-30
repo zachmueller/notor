@@ -115,7 +115,10 @@ function makeDeps(provider: LLMProvider, dispatch: ReturnType<typeof vi.fn>): {
 			getConfig: () => ({ model_id: "m1", use_extended_context: false }),
 			getProvider: () => provider,
 		},
-		systemPromptBuilder: { assemble: vi.fn(async () => "system") },
+		systemPromptBuilder: {
+			assemble: vi.fn(async () => "system"),
+			assembleParts: vi.fn(async () => ({ prompt: "system", cachePrefixLength: 6 })),
+		},
 		dispatcher,
 		historyManager: {
 			appendMessage: vi.fn(async () => {}),

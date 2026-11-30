@@ -82,6 +82,14 @@ Each request is priced on its own, from the token usage the provider reports:
 
 Notor ships prices for the models it knows. For other models, token counts are still displayed but cost estimates are omitted until you add pricing.
 
+### Prompt caching
+
+For Claude models on AWS Bedrock and the Anthropic API, Notor asks the provider to cache the tool list, the system prompt and the conversation so far. The next request in a chat or tool loop then reads that input from the cache at a fraction of the normal price. Writing to the cache costs more than normal input (1.25× for a 5-minute cache, 2× for a 1-hour cache), so caching saves money from the second request onward.
+
+The parts of the system prompt that change from request to request (matched vault rules, workspace context and the task list) come last and sit after the cache breakpoint. Opening a different note therefore only re-writes that part and the conversation; the tool list and the rest of the system prompt still come from the cache. Prompts shorter than the model's minimum cacheable size are sent uncached.
+
+Set **Prompt caching** per provider in **Settings → Notor → Providers**: **5 minutes** (the default), **1 hour**, or **Off**. Choose 1 hour if you often wait more than 5 minutes between messages. A model preset can override it (see [model-presets.md](model-presets.md#configuring-presets)). Other Bedrock models, such as OpenAI and Kimi models, cache automatically whatever this setting says, and Notor prices those cache reads and writes too. If a provider rejects caching for a model, Notor stops requesting it for that model until Obsidian restarts.
+
 ### Configuring model pricing
 
 Open **Settings → Notor → Model pricing** to set your own prices for a model. Select **Add**, enter a model ID, and edit the prices in USD per 1M tokens. If Notor already knows the model, the editor starts from its built-in prices.

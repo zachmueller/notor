@@ -10,10 +10,11 @@
 
 import { Notice, Setting, type DropdownComponent } from "obsidian";
 import type { SettingsContext } from "./context";
-import type { ModelInfo, ModelPreset } from "../../types";
+import type { ModelInfo, ModelPreset, PromptCachingMode } from "../../types";
 import { groupModels, parseOptionValue, buildOptionValue } from "../../providers/model-grouping";
 import { supportsThinking } from "../../providers/model-metadata";
 import { logger } from "../../utils/logger";
+import { PROMPT_CACHING_OPTIONS } from "./provider-prompt-caching";
 
 const log = logger("ModelPresetsSection");
 
@@ -252,6 +253,29 @@ function renderPresetRows(containerEl: HTMLElement, ctx: SettingsContext): void 
 					});
 				});
 			}
+		}
+
+		// --- Prompt caching override (Claude models on Bedrock / Anthropic) ---
+		const presetProvider = ctx.settings.providers.find((p) => p.id === preset.provider_id);
+		const cachesExplicitly = preset.model_id !== null && (
+			presetProvider?.type === "anthropic"
+			|| (presetProvider?.type === "bedrock" && preset.model_id.includes("anthropic"))
+		);
+		if (cachesExplicitly) {
+			new Setting(rowEl)
+				.setName("Prompt caching")
+				.setDesc("Overrides the provider's prompt caching setting for requests made with this preset.")
+				.addDropdown((dropdown) => {
+					dropdown.addOption("", "Use provider setting");
+					for (const [value, label] of PROMPT_CACHING_OPTIONS) {
+						dropdown.addOption(value, label);
+					}
+					dropdown.setValue(preset.prompt_caching ?? "");
+					dropdown.onChange(async (value) => {
+						preset.prompt_caching = value === "" ? null : value as PromptCachingMode;
+						await ctx.saveSettings();
+					});
+				});
 		}
 
 		// --- Reorder + delete controls ---

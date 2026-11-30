@@ -8,7 +8,7 @@
  * All types sourced from specs/01-mvp/contracts/llm-provider.md.
  */
 
-import type { ModelInfo } from "../types";
+import type { ModelInfo, PromptCachingMode } from "../types";
 import type { ContentBlock } from "../media/types";
 import type { CacheWrite } from "./token-usage";
 
@@ -37,6 +37,13 @@ export interface ChatMessage {
 		is_error: boolean;
 		content_blocks?: ContentBlock[];
 	}>;
+	/**
+	 * System messages only: the length of the content prefix that stays the
+	 * same from request to request (everything before the first volatile
+	 * section). Providers that support prompt caching put a cache breakpoint
+	 * here; others ignore it.
+	 */
+	cache_prefix_length?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -86,6 +93,11 @@ export interface SendMessageOptions {
 	abort_signal?: AbortSignal;
 	/** Whether to use the extended (1M) context window beta (Bedrock only). */
 	use_extended_context?: boolean;
+	/**
+	 * Prompt caching for this request (Claude on Bedrock/Anthropic). Unset =
+	 * the provider's own setting.
+	 */
+	prompt_caching?: PromptCachingMode;
 	/** Thinking/reasoning level: "off"|"low"|"medium"|"high" or integer string for direct budget_tokens. */
 	thinking_level?: string | null;
 }

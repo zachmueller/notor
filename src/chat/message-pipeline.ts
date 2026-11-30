@@ -339,7 +339,7 @@ export async function processStream(
  * Handles role mapping, tool call coalescing, synthetic result injection
  * for orphaned tool_calls, and pre-tool-call text absorption.
  */
-export function toChatMessages(messages: Message[], systemPrompt: string): ChatMessage[] {
+export function toChatMessages(messages: Message[], systemPrompt: string, systemCachePrefixLength?: number): ChatMessage[] {
 	const chatMessages: ChatMessage[] = [];
 
 	for (const msg of messages) {
@@ -348,6 +348,7 @@ export function toChatMessages(messages: Message[], systemPrompt: string): ChatM
 				chatMessages.push({
 					role: "system",
 					content: systemPrompt,
+					...(systemCachePrefixLength !== undefined && { cache_prefix_length: systemCachePrefixLength }),
 				});
 				break;
 

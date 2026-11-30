@@ -30,6 +30,7 @@ import { RunLoop } from "../run-loop/run-loop";
 import { newRootBudget, deriveChildContext } from "../run-loop/budget";
 import type { RunContext } from "../run-loop/types";
 import type { RetryPolicy } from "../providers/stream-retry";
+import type { PromptCachingMode } from "../types";
 
 // ---------------------------------------------------------------------------
 // Result type
@@ -90,6 +91,8 @@ export interface SubAgentRunnerOptions {
 	mode: ConversationMode;
 	/** Inherited thinking level from parent session (null = off). */
 	thinkingLevel?: string | null;
+	/** Prompt caching override from the sub-agent's preset; unset = the provider's setting. */
+	promptCaching?: PromptCachingMode;
 	/** Optional progress callback (Section 9.5). */
 	onProgress?: (status: string) => void;
 	/** Transient-failure retry policy for each turn (from the network retry settings). */
@@ -163,6 +166,7 @@ export class SubAgentRunner {
 			iterationCap: this.options.iterationCap,
 			tokenLimit: this.options.tokenLimit,
 			thinkingLevel: this.options.thinkingLevel,
+			promptCaching: this.options.promptCaching,
 			runContext,
 			// No settings → per-turn cost stays 0 (the Infinity cell never blocks
 			// anyway); no orchestrationContext and no hooks → today's behavior.

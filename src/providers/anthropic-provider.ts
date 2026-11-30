@@ -10,7 +10,7 @@
  */
 
 import type { App } from "obsidian";
-import type { LLMProviderConfig, ModelInfo } from "../types";
+import type { LLMProviderConfig, ModelInfo, PromptCachingMode } from "../types";
 import type {
 	ChatMessage,
 	LLMProvider,
@@ -30,6 +30,12 @@ import { contextOverflowMessage, noteContextOverflow } from "./context-overflow"
 import { recordApiModelLimits } from "./model-limits";
 import { sanitizeToolCallId } from "./tool-call-id";
 import { fromAnthropicUsage, type AnthropicWireUsage } from "./token-usage";
+import {
+	isPromptCachingRejected,
+	recordPromptCachingRejected,
+	resolvePromptCaching,
+	splitSystemText,
+} from "./prompt-cache";
 
 const log = logger("AnthropicProvider");
 
@@ -98,8 +104,11 @@ function mapToAnthropicBlock(block: MediaContentBlock): Record<string, unknown> 
  */
 function toAnthropicMessages(
 	messages: ChatMessage[]
-): { system: string | undefined; messages: Record<string, unknown>[] } {
+): { system: string | undefined; messages: Record<string, unknown>[]; systemCachePrefix?: number } {
 	let system: string | undefined;
+	// The first system message's stable prefix (its offset survives the join
+	// below because that message comes first).
+	let systemCachePrefix: number | undefined;
 	const anthropicMessages: Record<string, unknown>[] = [];
 
 	for (const msg of messages) {
@@ -108,6 +117,7 @@ function toAnthropicMessages(
 			const text = typeof msg.content === "string"
 				? msg.content
 				: (() => { throw new Error("Expected string content for system message"); })();
+			if (system === undefined) systemCachePrefix = msg.cache_prefix_length;
 			system = system ? `${system}\n\n${text}` : text;
 			continue;
 		}
@@ -189,7 +199,46 @@ function toAnthropicMessages(
 		}
 	}
 
-	return { system, messages: anthropicMessages };
+	return { system, messages: anthropicMessages, systemCachePrefix };
+}
+
+/**
+ * Add prompt-cache breakpoints: after the tool definitions, after the stable
+ * system prefix, and on the conversation's last content block. Mutates
+ * `body`. Prompts below the model's minimum cacheable size are just not
+ * cached — the API doesn't reject them.
+ */
+export function addAnthropicCacheControl(
+	body: Record<string, unknown>,
+	systemCachePrefix: number | undefined,
+	ttl: "5m" | "1h",
+): void {
+	const cacheControl = { type: "ephemeral", ttl };
+
+	const tools = body.tools as Record<string, unknown>[] | undefined;
+	if (tools && tools.length > 0) {
+		tools[tools.length - 1] = { ...tools[tools.length - 1], cache_control: cacheControl };
+	}
+
+	if (typeof body.system === "string" && body.system.length > 0) {
+		const [stable, volatile] = splitSystemText(body.system, systemCachePrefix);
+		body.system = [
+			{ type: "text", text: stable, cache_control: cacheControl },
+			...(volatile !== undefined ? [{ type: "text", text: volatile }] : []),
+		];
+	}
+
+	const messages = body.messages as Record<string, unknown>[] | undefined;
+	const last = messages?.[messages.length - 1];
+	if (!last) return;
+	if (typeof last.content === "string") {
+		if (last.content.length > 0) {
+			last.content = [{ type: "text", text: last.content, cache_control: cacheControl }];
+		}
+	} else if (Array.isArray(last.content) && last.content.length > 0) {
+		const blocks = last.content as Record<string, unknown>[];
+		blocks[blocks.length - 1] = { ...blocks[blocks.length - 1], cache_control: cacheControl };
+	}
 }
 
 /**
@@ -211,10 +260,13 @@ function toAnthropicTools(
  */
 export class AnthropicProvider implements LLMProvider {
 	private readonly endpoint: string;
+	/** Prompt caching setting from the provider config (unset = default 5m). */
+	private readonly promptCaching: PromptCachingMode | undefined;
 	private readonly instanceId: string;
 	private readonly app: App;
 
 	constructor(config: LLMProviderConfig, app: App) {
+		this.promptCaching = config.prompt_caching;
 		this.endpoint = (config.endpoint || DEFAULT_ENDPOINT).replace(/\/+$/, "");
 		this.instanceId = config.id;
 		this.app = app;
@@ -252,7 +304,7 @@ export class AnthropicProvider implements LLMProvider {
 		const apiKey = this.getApiKey();
 		const url = `${this.endpoint}/v1/messages`;
 
-		const { system, messages: anthropicMessages } =
+		const { system, messages: anthropicMessages, systemCachePrefix } =
 			toAnthropicMessages(messages);
 
 		// Resolve thinking configuration
@@ -295,6 +347,12 @@ export class AnthropicProvider implements LLMProvider {
 		}
 		if (options.stop_sequences !== undefined) {
 			body.stop_sequences = options.stop_sequences;
+		}
+
+		const cacheMode = resolvePromptCaching(this.promptCaching, options.prompt_caching);
+		const cachingApplied = cacheMode !== "off" && !isPromptCachingRejected(options.model);
+		if (cachingApplied) {
+			addAnthropicCacheControl(body, systemCachePrefix, cacheMode);
 		}
 
 		// Build headers — add beta header when thinking is enabled
@@ -341,6 +399,18 @@ export class AnthropicProvider implements LLMProvider {
 					"Anthropic API rate limited. Please wait and try again.",
 					"anthropic",
 					"RATE_LIMITED"
+				);
+			}
+			if (response.status === 400 && cachingApplied && /cache_control|prompt caching/i.test(errorText)) {
+				// The model or account doesn't take cache breakpoints (or this TTL).
+				// Stop sending them for this model; the next send goes uncached.
+				recordPromptCachingRejected(options.model);
+				throw new ProviderError(
+					`Anthropic rejected prompt caching for "${options.model}". Notor will stop requesting it for this model — send your message again.`,
+					"anthropic",
+					"PROVIDER_ERROR",
+					undefined,
+					{ rawMessage: errorText }
 				);
 			}
 			if (response.status === 400 || response.status === 413) {

@@ -128,6 +128,42 @@ describe("SystemPromptBuilder.assemble() — no dynamic markers", () => {
 	});
 });
 
+describe("SystemPromptBuilder.assembleParts() — prompt-cache prefix", () => {
+	it("puts the cache breakpoint before the first volatile section, after the static ones", async () => {
+		const vault = createMockVault();
+		const builder = new SystemPromptBuilder(vault, "notor", undefined, createRegistry());
+		const tasks = [{ id: "1", content: "Do it", status: "pending" }] as never;
+
+		const { prompt, cachePrefixLength } = await builder.assembleParts(
+			"act", SAMPLE_TOOLS, undefined, "<auto-context/>", null, true, tasks, true,
+		);
+
+		const workspaceAt = prompt.indexOf("## Workspace context");
+		expect(workspaceAt).toBeGreaterThan(0);
+		// Everything before the auto-context section is stable…
+		expect(prompt.slice(0, cachePrefixLength)).not.toContain("## Workspace context");
+		expect(cachePrefixLength).toBeLessThanOrEqual(workspaceAt);
+		// …including the memory and tool sections, which now sort ahead of it.
+		expect(prompt.slice(0, cachePrefixLength)).toContain("## Memory context");
+		expect(prompt.slice(0, cachePrefixLength)).toContain("## Available tools");
+		expect(prompt.indexOf("## Memory context")).toBeLessThan(workspaceAt);
+	});
+
+	it("reports the whole prompt as stable when nothing volatile is present", async () => {
+		const vault = createMockVault();
+		const builder = new SystemPromptBuilder(vault, "notor", undefined, createRegistry());
+		const { prompt, cachePrefixLength } = await builder.assembleParts("act", SAMPLE_TOOLS, undefined, undefined, null, true);
+		expect(cachePrefixLength).toBe(prompt.length);
+	});
+
+	it("assemble() returns the same text as assembleParts()", async () => {
+		const vault = createMockVault();
+		const a = await new SystemPromptBuilder(vault, "notor", undefined, createRegistry()).assemble("act", SAMPLE_TOOLS, undefined, "<auto-context/>");
+		const b = await new SystemPromptBuilder(vault, "notor", undefined, createRegistry()).assembleParts("act", SAMPLE_TOOLS, undefined, "<auto-context/>");
+		expect(b.prompt).toBe(a);
+	});
+});
+
 // ---------------------------------------------------------------------------
 // Tests — dynamic markers in custom base prompt
 // ---------------------------------------------------------------------------

@@ -212,6 +212,7 @@ export class RunLoop {
 					model: this.options.model,
 					abort_signal: request.signal,
 					thinking_level: this.thinkingLevel,
+					...(this.options.promptCaching && { prompt_caching: this.options.promptCaching }),
 				};
 
 				// --- Send + parse stream, retrying transient failures ---
@@ -491,6 +492,7 @@ export class RunLoop {
 			model: this.options.model,
 			abort_signal: request.signal,
 			thinking_level: this.thinkingLevel,
+			...(this.options.promptCaching && { prompt_caching: this.options.promptCaching }),
 		};
 
 		try {

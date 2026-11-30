@@ -31,16 +31,37 @@ const MAX_SYSTEM_PROMPT_TOKENS = 8000;
 /**
  * Dynamic section markers that users can place in custom system prompts
  * to control where assembly-time content appears inline.
+ *
+ * Unplaced sections are appended in this order: sections that rarely change
+ * first, then the {@link VOLATILE_SECTIONS}, so the longest possible prefix
+ * of the prompt stays byte-identical between requests (prompt caching).
  */
 const DYNAMIC_SECTION_MARKERS = [
 	"available_tools",
 	"mode_instructions",
+	"memory_convention",
+	"popover_references",
 	"vault_rules",
 	"auto_context",
-	"memory_convention",
 	"tasks",
-	"popover_references",
 ] as const;
+
+/**
+ * Sections whose content can change between two requests of the same
+ * conversation (matched rules, open files, task progress). The prompt-cache
+ * breakpoint goes before the first of these.
+ */
+const VOLATILE_SECTIONS = ["vault_rules", "auto_context", "tasks"] as const;
+
+/** An assembled system prompt plus its cacheable prefix. */
+export interface AssembledSystemPrompt {
+	prompt: string;
+	/**
+	 * Length of the prefix that doesn't depend on any volatile section — the
+	 * prompt-cache breakpoint. Equals `prompt.length` when nothing is volatile.
+	 */
+	cachePrefixLength: number;
+}
 
 /**
  * Result of the extraction phase (phase 1 of the two-phase builder).
@@ -245,6 +266,26 @@ export class SystemPromptBuilder {
 		tasks?: TaskItem[] | null,
 		popoverRefsEnabled?: boolean,
 	): Promise<string> {
+		const { prompt } = await this.assembleParts(
+			mode, toolDefinitions, vaultRuleContent, autoContextBlock, persona, memoryEnabled, tasks, popoverRefsEnabled,
+		);
+		return prompt;
+	}
+
+	/**
+	 * {@link assemble}, also reporting the cacheable prefix length: everything
+	 * before the first volatile section (vault rules, auto-context, tasks).
+	 */
+	async assembleParts(
+		mode: ConversationMode,
+		toolDefinitions: ToolDefinition[],
+		vaultRuleContent?: string,
+		autoContextBlock?: string,
+		persona?: Persona | null,
+		memoryEnabled?: boolean,
+		tasks?: TaskItem[] | null,
+		popoverRefsEnabled?: boolean,
+	): Promise<AssembledSystemPrompt> {
 		const parts: string[] = [];
 
 		// Determine persona content to use:
@@ -406,7 +447,17 @@ export class SystemPromptBuilder {
 		this.cachedStrippedPersonaContent = null;
 		this.cachedStrippedRuleContents = null;
 
-		return assembled;
+		// The cache breakpoint sits before the first volatile section wherever it
+		// landed (appended, or inline via a marker in a custom prompt).
+		let cachePrefixLength = assembled.length;
+		for (const name of VOLATILE_SECTIONS) {
+			const content = dynamicSections.get(name);
+			if (!content?.trim()) continue;
+			const at = assembled.indexOf(content);
+			if (at >= 0 && at < cachePrefixLength) cachePrefixLength = at;
+		}
+
+		return { prompt: assembled, cachePrefixLength };
 	}
 
 	/**

@@ -32,10 +32,13 @@ The system prompt supports two kinds of template variables: static variables res
 | `{vault_rules}` | Content from matched vault rules |
 | `{auto_context}` | Workspace context (open notes, vault structure, OS info) |
 | `{memory_convention}` | Memory interpretation guidance (when memory is enabled) |
+| `{tasks}` | The conversation's task list |
+| `{popover_references}` | Citation popover guidance (when enabled) |
 
 ### Behavior
 
-- **Backward compatible** — if a dynamic marker is NOT present in your custom prompt, its section is automatically appended at the end, matching the default behavior.
+- **Backward compatible** — if a dynamic marker is NOT present in your custom prompt, its section is automatically appended at the end, matching the default behavior. Appended sections come in this order: tools, mode, memory, popover references, then vault rules, workspace context and tasks.
+- **Prompt caching** — vault rules, workspace context and tasks can change between requests, so Notor's [prompt cache](context.md#prompt-caching) breakpoint goes just before the first of them. Placing one of these markers early in a custom prompt shortens the part of the prompt that can be cached.
 - **Inline placement** — include a marker to control exactly where that section appears in the prompt.
 - **Omission** — to drop a section entirely, do not include its marker and remove the corresponding content from the appended sections by leaving the marker text in a location where it produces empty content.
 

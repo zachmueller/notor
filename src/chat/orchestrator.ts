@@ -64,6 +64,7 @@ import { openChildAbort } from "../utils/child-abort";
 import { estimateRequestInputTokens, estimateTokenCount } from "../utils/tokens";
 import type { ChatBlockRegistry } from "../ui/chat-blocks/registry";
 import type { TemplateVariableRegistry } from "../template-vars";
+import { presetPromptCaching } from "../providers/prompt-cache";
 
 const log = logger("ChatOrchestrator");
 
@@ -1496,7 +1497,7 @@ export class ChatOrchestrator implements ToolSessionContext {
 				// so open-files and vault structure reflect the latest state.
 				const autoContext = buildAutoContextBlock(this.app, this.settings);
 				const currentConv = convManager.getActiveConversation();
-				const systemPrompt = await this.systemPromptBuilder.assemble(
+				const { prompt: systemPrompt, cachePrefixLength } = await this.systemPromptBuilder.assembleParts(
 					mode,
 					toolDefinitions,
 					undefined, // vaultRuleContent — now handled via cached stripped content
@@ -1554,7 +1555,7 @@ export class ChatOrchestrator implements ToolSessionContext {
 				);
 
 				// 5. Convert to ChatMessage format for provider
-				const chatMessages = toChatMessages(hydratedMessages, systemPrompt);
+				const chatMessages = toChatMessages(hydratedMessages, systemPrompt, cachePrefixLength);
 
 				// 6. Send to LLM
 				const view = this.getViewForSession(session);
@@ -1566,11 +1567,13 @@ export class ChatOrchestrator implements ToolSessionContext {
 				const request = openChildAbort(abortController.signal);
 
 				const provider = this.providerRegistry.getProvider(sel.providerId);
+				const promptCaching = presetPromptCaching(sel.presetName, this.settings.model_presets);
 				const options: SendMessageOptions = {
 					model: sel.modelId,
 					abort_signal: request.signal,
 					use_extended_context: sel.useExtendedContext,
 					thinking_level: sel.thinkingLevel,
+					...(promptCaching && { prompt_caching: promptCaching }),
 				};
 
 				// Thinking is requested for this turn when the model supports it and a

@@ -22,6 +22,7 @@ Open **Settings → Notor → Models**. Each preset appears as a row with:
 - **Name** — editable text field (must be unique across presets)
 - **Provider** dropdown — lists only enabled and configured providers
 - **Model** dropdown — populated from the selected provider's model list. Extended context (1M) variants appear with an `(1M)` suffix. Models whose 1M window is the default — Claude Opus 5.5, Sonnet 5.5, Fable 5.1 and Fable 5.2, plus new Claude Sonnet, Opus and Fable models that Notor doesn't recognize yet — have no separate `(1M)` variant (see [How Notor determines a model's context window](context.md#how-notor-determines-a-models-context-window)).
+- **Prompt caching** dropdown (Claude models on Bedrock and Anthropic only) — **Use provider setting** (the default), **5 minutes**, **1 hour** or **Off**. Overrides the provider's [prompt caching](context.md#prompt-caching) setting for chats, workflows and sub-agents that use this preset; for example, turn it off for a preset that runs one-shot background tasks, where nothing reads the cache back. Changes apply to the next request, including in conversations already using the preset.
 - **Reorder** buttons (↑ ↓) — controls display order in the chat panel dropdown
 - **Delete** button — removes the preset (disabled for the current default preset)
 

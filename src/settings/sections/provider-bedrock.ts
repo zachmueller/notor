@@ -10,6 +10,7 @@ import type { LLMProviderConfig } from "../../types";
 import { AWS_REGIONS } from "../constants";
 import { updateProvider } from "../helpers";
 import { renderConnectionTestButton } from "./connection-test";
+import { renderPromptCachingSetting } from "./provider-prompt-caching";
 import { renderDeleteProviderButton } from "./provider-add";
 import type { SettingsContext } from "./context";
 
@@ -120,6 +121,8 @@ export function renderBedrockProviderSection(
 						})
 			);
 	}
+
+	renderPromptCachingSetting(groupEl, provider, ctx, " Other Bedrock models cache automatically.");
 
 	renderConnectionTestButton(groupEl, provider.id, ctx);
 

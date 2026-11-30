@@ -42,6 +42,7 @@ import {
 } from "../chat/sub-agent-history";
 import { resolvePreset } from "../presets/preset-resolver";
 import { logger } from "../utils/logger";
+import { presetPromptCaching } from "../providers/prompt-cache";
 
 const log = logger("UseSubagentTool");
 
@@ -442,6 +443,7 @@ export class UseSubagentTool implements Tool {
 			iterationCap: profile.iteration_cap ?? this.settings.sub_agent_iteration_cap ?? SUB_AGENT_ITERATION_CAP,
 			tokenLimit: this.settings.sub_agent_token_limit ?? SUB_AGENT_TOKEN_LIMIT,
 			mode,
+			promptCaching: presetPromptCaching(resolvedPreset?.presetName, this.settings.model_presets),
 			onProgress: options?.onProgress,
 			retryPolicy: retryPolicyFromSettings(this.settings),
 			// When this sub-agent was itself dispatched from inside a run tree (a

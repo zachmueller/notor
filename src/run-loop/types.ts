@@ -22,6 +22,7 @@ import type { ToolDispatcher } from "../chat/dispatcher";
 import type { ToolPolicyContext } from "../chat/tool-policy";
 import type { NotorSettings } from "../settings/types";
 import type { RetryPolicy } from "../providers/stream-retry";
+import type { PromptCachingMode } from "../types";
 
 // ---------------------------------------------------------------------------
 // Aggregate budget — the SHARED tree-wide cell
@@ -400,6 +401,8 @@ export interface RunLoopOptions {
 	tokenLimit?: number;
 	/** Inherited thinking level (null = off). Repo convention is `string | null`. */
 	thinkingLevel?: string | null;
+	/** Prompt caching override (from the run's preset); unset = the provider's setting. */
+	promptCaching?: PromptCachingMode;
 	/**
 	 * Settings used to price per-turn cost via `calculateCost` (ARCH-005). When
 	 * omitted, per-turn cost is treated as `0` (the iteration ceiling still
