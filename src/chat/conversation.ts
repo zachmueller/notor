@@ -17,6 +17,7 @@ import type { ContentBlock } from "../media/types";
 import { getTextContent } from "../media/types";
 import { estimateConversationTokens } from "../context/compaction";
 import { writeSelection, type ModelSelection } from "./model-selection";
+import { cacheWriteTokens, type CacheUsage } from "../providers/token-usage";
 
 const log = logger("ConversationManager");
 
@@ -451,6 +452,8 @@ export class ConversationManager {
 		content: string | ContentBlock[];
 		input_tokens?: number | null;
 		output_tokens?: number | null;
+		/** Prompt-cache activity for this LLM turn (stored as read/write totals). */
+		cache?: CacheUsage;
 		cost_estimate?: number | null;
 		/** Provider/model that produced this message (assistant LLM turns only). */
 		provider_id?: string;
@@ -490,6 +493,8 @@ export class ConversationManager {
 			timestamp: new Date().toISOString(),
 			input_tokens: params.input_tokens ?? null,
 			output_tokens: params.output_tokens ?? null,
+			...(params.cache?.cache_read_tokens && { cache_read_tokens: params.cache.cache_read_tokens }),
+			...(params.cache && cacheWriteTokens(params.cache) > 0 && { cache_write_tokens: cacheWriteTokens(params.cache) }),
 			cost_estimate: params.cost_estimate ?? null,
 			...(params.provider_id !== undefined && { provider_id: params.provider_id }),
 			...(params.model_id !== undefined && { model_id: params.model_id }),

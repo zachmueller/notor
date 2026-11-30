@@ -18,10 +18,32 @@ import type { PathScopeRule } from "./path-scoping";
 // Settings interface
 // ---------------------------------------------------------------------------
 
-/** Per-model pricing (cost per 1K tokens). */
-export interface ModelPricing {
+/**
+ * One set of user-entered rates (USD per 1K tokens). Blank cache fields fall
+ * back to multiples of `input` — see providers/pricing.ts.
+ */
+export interface ModelPricingRates {
 	input: number;
 	output: number;
+	/** Cache-read rate. */
+	cache_read?: number;
+	/** Default cache-write rate (writes with no reported TTL, and TTLs ≤ 5 min). */
+	cache_write?: number;
+	/** Cache-write rates keyed by TTL in minutes, e.g. `{ "5": 0.00375, "60": 0.006 }`. */
+	cache_write_by_ttl?: Record<string, number>;
+}
+
+/** A long-context tier: the whole request bills at these rates above `above` input tokens. */
+export interface ModelPricingTier extends ModelPricingRates {
+	above: number;
+}
+
+/**
+ * Per-model pricing override (cost per 1K tokens). When set it REPLACES the
+ * bundled pricing for that model entirely — base, cache rates and tiers.
+ */
+export interface ModelPricing extends ModelPricingRates {
+	tiers?: ModelPricingTier[];
 }
 
 // ---------------------------------------------------------------------------

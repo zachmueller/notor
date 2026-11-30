@@ -199,3 +199,16 @@ export function estimateAttachmentSnapshotTokens(
 	}
 	return total;
 }
+
+/**
+ * Parse a token count such as `200000`, `200,000`, `200k`, `1m` or `1.5m`.
+ *
+ * @returns the count, or null when unparseable
+ */
+export function parseTokenCount(input: string): number | null {
+	const match = /^(\d+(?:\.\d+)?)([km])?$/.exec(input.trim().toLowerCase().replace(/[,_\s]/g, ""));
+	if (!match) return null;
+	const multiplier = match[2] === "m" ? 1_000_000 : match[2] === "k" ? 1_000 : 1;
+	const value = Math.round(Number(match[1]) * multiplier);
+	return Number.isFinite(value) && value > 0 ? value : null;
+}

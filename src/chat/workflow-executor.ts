@@ -38,7 +38,7 @@ import type { ConfigResolver } from "./config-resolver";
 import type { HookDispatcher } from "./hook-dispatcher";
 import type { ViewRouter } from "./view-router";
 import { ConversationSession } from "./conversation-session";
-import { calculateCost, toChatMessages } from "./message-pipeline";
+import { calculateCost, usageOf, toChatMessages } from "./message-pipeline";
 import { WorkflowConcurrencyManager } from "../workflows/workflow-concurrency";
 import { parseStreamEvents } from "./stream-utils";
 import { buildAutoContextBlock } from "../context/auto-context";
@@ -58,6 +58,7 @@ import { errorFromChunk, retryableCodeOfError } from "../providers/network-error
 import { canonicalToolName } from "../tools/tool-aliases";
 import { buildAttachmentSnapshot, resolveAttachment, type Attachment } from "../context/attachment";
 import type { ApprovalOverride } from "./tool-policy";
+import type { CacheUsage } from "../providers/token-usage";
 
 const log = logger("WorkflowExecutor");
 
@@ -753,15 +754,11 @@ export class WorkflowExecutor {
 			.find((m) => m.role === "assistant" && typeof m.content === "string" && m.content.length > 0)
 			?.content as string | undefined;
 		const iterations = messages.filter((m) => m.role === "assistant").length;
-		const costUsd =
-			settled?.estimated_cost
-			?? calculateCost(
-				settled?.total_input_tokens ?? 0,
-				settled?.total_output_tokens ?? 0,
-				modelId,
-				this.deps.getSettings(),
-			)
-			?? 0;
+		// Each LLM turn records its own cost_estimate, so the rollup is already
+		// priced per request (tiers depend on one request's input — re-pricing
+		// summed totals would put every multi-turn run in the top tier). Null
+		// means the model is unpriced.
+		const costUsd = settled?.estimated_cost ?? 0;
 
 		return { text: finalText ?? "", costUsd, iterations, conversationId: bgConversation.id };
 	}
@@ -1145,6 +1142,7 @@ export class WorkflowExecutor {
 						textContent: "",
 						inputTokens: 0,
 						outputTokens: 0,
+						cache: undefined as CacheUsage | undefined,
 						toolCallId: "",
 						toolName: "",
 						parameters: {} as Record<string, unknown>,
@@ -1170,6 +1168,7 @@ export class WorkflowExecutor {
 							case "message_end":
 								turn.inputTokens = event.inputTokens;
 								turn.outputTokens = event.outputTokens;
+								turn.cache = event.cache;
 								break;
 							case "error":
 								throw errorFromChunk(event.message, event);
@@ -1194,6 +1193,7 @@ export class WorkflowExecutor {
 						textContent: "",
 						inputTokens: 0,
 						outputTokens: 0,
+						cache: undefined,
 						toolCallId: "",
 						toolName: "",
 						parameters: {},
@@ -1202,7 +1202,9 @@ export class WorkflowExecutor {
 				},
 			);
 			runAbort?.removeEventListener("abort", onRunAbort);
-			const { textContent, inputTokens, outputTokens, toolCallId, toolName, parameters, hasToolCall } = streamed;
+			const { textContent, inputTokens, outputTokens, cache, toolCallId, toolName, parameters, hasToolCall } = streamed;
+			// Priced per request, like the interactive chat path.
+			const turnCost = calculateCost(usageOf(streamed), session.modelId, this.deps.getSettings());
 
 			if (hasToolCall) {
 				// Add tool call message
@@ -1298,6 +1300,8 @@ export class WorkflowExecutor {
 						content: textContent || "",
 						input_tokens: inputTokens,
 						output_tokens: outputTokens,
+						cache,
+						cost_estimate: turnCost,
 					});
 				}
 
@@ -1320,6 +1324,8 @@ export class WorkflowExecutor {
 					content: textContent,
 					input_tokens: inputTokens,
 					output_tokens: outputTokens,
+					cache,
+					cost_estimate: turnCost,
 				});
 			}
 		}

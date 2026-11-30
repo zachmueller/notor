@@ -15,13 +15,15 @@ import type { Message } from "../types";
 import { assertUnreachable } from "../utils/assert-unreachable";
 import type { ChatMessage, ProviderErrorCode, ProviderErrorDetails, StreamChunk } from "../providers/provider";
 import type { ContentBlock } from "../media/types";
-import { getModelMetadata } from "../providers/model-metadata";
+import { getBundledPricing } from "../providers/model-metadata";
+import { priceRequest, scheduleFromOverride } from "../providers/pricing";
 import { parseStreamEvents, type ParseStreamOpts } from "./stream-utils";
 import type { ToolCallInfo } from "./tool-orchestration";
 import type { NotorChatView } from "../ui/chat-view";
 import type { NotorSettings } from "../settings";
 import { logger } from "../utils/logger";
 import { estimateCutOffOutputTokens, estimateTokenCount } from "../utils/tokens";
+import type { CacheUsage, TokenUsage } from "../providers/token-usage";
 
 const log = logger("MessagePipeline");
 
@@ -82,10 +84,10 @@ export function getWireText(
  * never reported usage.
  */
 export type StreamResult =
-	| { type: "text"; text: string; thinking: string; thinkingDurationMs: number; thinkingTokens: number; inputTokens: number; outputTokens: number; contentEl?: HTMLElement }
-	| { type: "tool_calls"; calls: ToolCallInfo[]; cutOff?: true; text: string; thinking: string; thinkingDurationMs: number; thinkingTokens: number; inputTokens: number; outputTokens: number; contentEl?: HTMLElement }
-	| { type: "cancelled"; text: string; thinking: string; thinkingDurationMs: number; thinkingTokens: number; inputTokens: number; outputTokens: number; contentEl?: HTMLElement }
-	| { type: "error"; error: string; details?: ProviderErrorDetails; code?: ProviderErrorCode; retryable?: boolean; text: string; inputTokens: number; outputTokens: number; contentEl?: HTMLElement };
+	| { type: "text"; text: string; thinking: string; thinkingDurationMs: number; thinkingTokens: number; inputTokens: number; outputTokens: number; cache?: CacheUsage; contentEl?: HTMLElement }
+	| { type: "tool_calls"; calls: ToolCallInfo[]; cutOff?: true; text: string; thinking: string; thinkingDurationMs: number; thinkingTokens: number; inputTokens: number; outputTokens: number; cache?: CacheUsage; contentEl?: HTMLElement }
+	| { type: "cancelled"; text: string; thinking: string; thinkingDurationMs: number; thinkingTokens: number; inputTokens: number; outputTokens: number; cache?: CacheUsage; contentEl?: HTMLElement }
+	| { type: "error"; error: string; details?: ProviderErrorDetails; code?: ProviderErrorCode; retryable?: boolean; text: string; inputTokens: number; outputTokens: number; cache?: CacheUsage; contentEl?: HTMLElement };
 
 /**
  * Process a provider stream into a typed result.
@@ -111,6 +113,8 @@ export async function processStream(
 	let thinkingContent = "";
 	let inputTokens = 0;
 	let outputTokens = 0;
+	// Prompt-cache activity from the provider's usage report (subset of inputTokens).
+	let cache: CacheUsage | undefined;
 	// Use the eagerly-created placeholder if provided; first text_delta
 	// will use it rather than creating a second element.
 	let contentEl: HTMLElement | undefined = eagerContentEl;
@@ -245,9 +249,11 @@ export async function processStream(
 				usageReported = true;
 				inputTokens = event.inputTokens;
 				outputTokens = event.outputTokens;
+				cache = event.cache;
 				log.debug("processStream message_end", {
 					inputTokens,
 					outputTokens,
+					cache,
 					toolCallCount: accumulatedToolCalls.length,
 				});
 				break;
@@ -264,6 +270,7 @@ export async function processStream(
 					contentEl,
 					inputTokens,
 					outputTokens,
+					...(cache ? { cache } : {}),
 				};
 
 			case "cancelled":
@@ -276,6 +283,7 @@ export async function processStream(
 					thinkingTokens,
 					inputTokens,
 					outputTokens,
+					...(cache ? { cache } : {}),
 					contentEl,
 				};
 
@@ -307,6 +315,7 @@ export async function processStream(
 			thinkingTokens,
 			inputTokens,
 			outputTokens,
+			...(cache ? { cache } : {}),
 			contentEl,
 		};
 	}
@@ -319,6 +328,7 @@ export async function processStream(
 		thinkingTokens,
 		inputTokens,
 		outputTokens,
+		...(cache ? { cache } : {}),
 		contentEl,
 	};
 }
@@ -693,32 +703,27 @@ export function extractPendingMessages(messages: Message[]): Message[] {
 }
 
 /**
- * Calculate cost from token counts using user-configured pricing or
- * static model metadata.
+ * Estimate one request's cost from its token usage — cache reads and writes
+ * and long-context tiers included (see providers/pricing.ts).
+ *
+ * A user pricing override for the model replaces the bundled pricing
+ * entirely; otherwise the bundled schedule applies. Returns null when the
+ * model has no pricing.
+ *
+ * Price each request separately: tiers depend on one request's input, so
+ * pricing summed totals would put every multi-turn run in the top tier.
  */
 export function calculateCost(
-	inputTokens: number,
-	outputTokens: number,
+	usage: TokenUsage,
 	modelId: string,
 	settings: NotorSettings,
 ): number | null {
-	// Check user-configured pricing first
-	const userPricing = settings.model_pricing[modelId];
-	if (userPricing) {
-		return (
-			(inputTokens / 1000) * userPricing.input +
-			(outputTokens / 1000) * userPricing.output
-		);
-	}
+	const override = settings.model_pricing[modelId];
+	const schedule = override ? scheduleFromOverride(override) : getBundledPricing(modelId);
+	return schedule ? priceRequest(schedule, usage) : null;
+}
 
-	// Fall back to static metadata pricing
-	const metadata = getModelMetadata(modelId);
-	if (metadata?.input_price_per_1k != null && metadata?.output_price_per_1k != null) {
-		return (
-			(inputTokens / 1000) * metadata.input_price_per_1k +
-			(outputTokens / 1000) * metadata.output_price_per_1k
-		);
-	}
-
-	return null;
+/** The TokenUsage of a stream result (its token counts plus any cache activity). */
+export function usageOf(result: { inputTokens: number; outputTokens: number; cache?: CacheUsage }): TokenUsage {
+	return { input_tokens: result.inputTokens, output_tokens: result.outputTokens, ...result.cache };
 }

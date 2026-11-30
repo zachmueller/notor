@@ -9,7 +9,7 @@
  */
 
 // Types
-export type { ModelPricing, Hook, HookEvent, HookConfig, NotorSettings } from "./types";
+export type { ModelPricing, ModelPricingRates, ModelPricingTier, Hook, HookEvent, HookConfig, NotorSettings } from "./types";
 
 // Defaults
 export { createDefaultSettings, DEFAULT_MODEL_PRESETS, mergeSavedSettings } from "./defaults";

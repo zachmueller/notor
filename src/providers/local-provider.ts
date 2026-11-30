@@ -28,6 +28,7 @@ import { getSecret, secretIdForApiKey } from "../utils/secrets";
 import { estimateTokenCount } from "../utils/tokens";
 import { logger } from "../utils/logger";
 import { contextOverflowMessage, noteContextOverflow } from "./context-overflow";
+import { fromOpenAIUsage } from "./token-usage";
 
 const log = logger("LocalProvider");
 
@@ -351,8 +352,7 @@ export class LocalProvider implements LLMProvider {
 				if (parsed.usage) {
 					yield {
 						type: "message_end",
-						input_tokens: parsed.usage.prompt_tokens ?? 0,
-						output_tokens: parsed.usage.completion_tokens ?? 0,
+						...fromOpenAIUsage(parsed.usage),
 						stop_reason: finishReason,
 					};
 				}

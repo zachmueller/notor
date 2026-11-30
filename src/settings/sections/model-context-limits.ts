@@ -13,6 +13,10 @@ import { markSubsection } from "../helpers";
 import { describeContextWindow, type ContextWindowInfo } from "../../providers/model-metadata";
 import { EXTENDED_CONTEXT_SUFFIX } from "../../providers/model-id";
 import { forgetModelLimit, listModelLimits, onModelLimitsChanged } from "../../providers/model-limits";
+import { parseTokenCount } from "../../utils/tokens";
+
+// Re-exported for existing importers; the parser lives in utils/tokens.
+export { parseTokenCount };
 
 /** Deep-link target for `scrollSettingsToGroup("Reference", …)`. */
 export const MODEL_CONTEXT_LIMITS_SUBSECTION = "Model context limits";
@@ -168,18 +172,6 @@ export function renderModelContextLimitsSection(
 	ctx.addCleanup?.(off);
 }
 
-/**
- * Parse a token count such as `200000`, `200,000`, `200k`, `1m` or `1.5m`.
- *
- * @returns the count, or null when unparseable
- */
-export function parseTokenCount(input: string): number | null {
-	const match = /^(\d+(?:\.\d+)?)([km])?$/.exec(input.trim().toLowerCase().replace(/[,_\s]/g, ""));
-	if (!match) return null;
-	const multiplier = match[2] === "m" ? 1_000_000 : match[2] === "k" ? 1_000 : 1;
-	const value = Math.round(Number(match[1]) * multiplier);
-	return Number.isFinite(value) && value > 0 ? value : null;
-}
 
 function formatTokens(tokens: number): string {
 	return tokens.toLocaleString("en-US");

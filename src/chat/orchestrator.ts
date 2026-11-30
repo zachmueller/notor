@@ -20,7 +20,7 @@ import { ContextManager } from "./context";
 import type { SystemPromptBuilder } from "./system-prompt";
 import type { ToolDispatcher } from "./dispatcher";
 import { partitionToolCalls, executeToolBatches, type ToolCallInfo } from "./tool-orchestration";
-import { toChatMessages, processStream, calculateCost, type StreamResult } from "./message-pipeline";
+import { toChatMessages, processStream, calculateCost, usageOf, type StreamResult } from "./message-pipeline";
 import { formatRetryStatus, onFirstChunk, retriesAttemptedOf, retryPolicyFromSettings, withStreamRetry } from "../providers/stream-retry";
 import { retryableCodeOfError, retryableCodeOfFailure, isRetryableError, isRetryableProviderFailure } from "../providers/network-errors";
 import { transientFailureSuggestion } from "./provider-error-text";
@@ -1613,7 +1613,8 @@ export class ChatOrchestrator implements ToolSessionContext {
 						thinking_tokens: result.thinkingTokens || null,
 						input_tokens: result.inputTokens,
 						output_tokens: result.outputTokens,
-						cost_estimate: calculateCost(result.inputTokens, result.outputTokens, sel.modelId, this.settings),
+						cache: result.cache,
+						cost_estimate: calculateCost(usageOf(result), sel.modelId, this.settings),
 						provider_id: sel.providerId,
 						model_id: sel.modelId,
 					});
@@ -1651,7 +1652,8 @@ export class ChatOrchestrator implements ToolSessionContext {
 							thinking_tokens: result.thinkingTokens || null,
 							input_tokens: result.inputTokens,
 							output_tokens: result.outputTokens,
-							cost_estimate: calculateCost(result.inputTokens, result.outputTokens, sel.modelId, this.settings),
+							cache: result.cache,
+							cost_estimate: calculateCost(usageOf(result), sel.modelId, this.settings),
 							provider_id: sel.providerId,
 							model_id: sel.modelId,
 						});

@@ -11,6 +11,7 @@ vi.mock("../utils/logger", () => ({
 vi.mock("../providers/model-metadata", () => ({
 	getContextWindow: () => 128_000,
 	getModelMetadata: () => null,
+	getBundledPricing: () => null,
 	getModelExtendedContext: () => undefined,
 }));
 

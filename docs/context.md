@@ -73,9 +73,25 @@ Each source can be individually enabled or disabled in **Settings → Notor**. A
 
 Notor tracks cumulative input and output token counts for each conversation, displayed in the chat footer. Token counts and costs are also included in HTML and Markdown exports.
 
+### How costs are estimated
+
+Each request is priced on its own, from the token usage the provider reports:
+
+- **Prompt caching.** Tokens read from the prompt cache are billed at the model's cache-read rate, and tokens written to it at the cache-write rate for that cache lifetime (for example 5 minutes or 1 hour). Some models, such as OpenAI models on Bedrock, cache automatically, and Notor prices that too.
+- **Long-context tiers.** Some models bill a request whose input goes over a threshold at a higher rate. When that happens the whole request, cached tokens included, is priced at the higher tier.
+
+Notor ships prices for the models it knows. For other models, token counts are still displayed but cost estimates are omitted until you add pricing.
+
 ### Configuring model pricing
 
-Open **Settings → Notor → Model pricing** to configure cost estimates. Each entry maps a model ID (e.g., `claude-sonnet-4-5`, `gpt-4o`) to input and output costs in USD per 1,000 tokens. If no pricing entry exists for the active model, token counts are still displayed but cost estimates are omitted. Changes take effect for subsequent messages immediately.
+Open **Settings → Notor → Model pricing** to set your own prices for a model. Select **Add**, enter a model ID, and edit the prices in USD per 1M tokens. If Notor already knows the model, the editor starts from its built-in prices.
+
+- **Input** and **Output** are required.
+- **Cache read** and **Cache write** are optional. Leave them blank to estimate them from the input price: reads at 10%, writes at 125%, or 200% for cache lifetimes over 5 minutes.
+- **Add lifetime price** sets a cache-write price for one cache lifetime, such as `5m` or `1h`.
+- **Add tier** adds a long-context tier: a threshold in input tokens (for example `272k`) and the rates that apply above it.
+
+An override replaces Notor's built-in pricing for that model entirely, including cache rates and tiers. Changes take effect for subsequent messages immediately.
 
 ## Auto-compaction for long sessions
 

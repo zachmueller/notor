@@ -20,6 +20,7 @@
 import type { NotorSettings } from "../settings/types";
 import { calculateCost } from "../chat/message-pipeline";
 import type { AggregateBudget, RunContext } from "./types";
+import type { TokenUsage } from "../providers/token-usage";
 
 /**
  * Construct a fresh root {@link AggregateBudget} cell. `Infinity` when a ceiling
@@ -48,12 +49,11 @@ export function newRootBudget(
  * it). This keeps the cost cell strictly monotonic and avoids `NaN` propagation.
  */
 export function computeTurnCostUsd(
-	inputTokens: number,
-	outputTokens: number,
+	usage: TokenUsage,
 	modelId: string,
 	settings: NotorSettings,
 ): number {
-	return calculateCost(inputTokens, outputTokens, modelId, settings) ?? 0;
+	return calculateCost(usage, modelId, settings) ?? 0;
 }
 
 /**

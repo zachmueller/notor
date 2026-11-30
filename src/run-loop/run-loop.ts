@@ -43,6 +43,8 @@ import { openChildAbort } from "../utils/child-abort";
 import { logger } from "../utils/logger";
 import { computeTurnCostUsd, decrementAggregate, hasHeadroom } from "./budget";
 import type { RunLoopOptions, RunResult, RunStopReason, TurnOutcome } from "./types";
+import type { CacheUsage, TokenUsage } from "../providers/token-usage";
+import { usageOf } from "../chat/message-pipeline";
 
 const log = logger("RunLoop");
 
@@ -216,6 +218,7 @@ export class RunLoop {
 				// Re-sending the same messages is safe: tools only run after a
 				// stream completes. Tokens reported by failed attempts still count.
 				let failedAttemptTokens = { input: 0, output: 0 };
+				let failedAttemptCostUsd = 0;
 				try {
 					streamResult = await withStreamRetry<ConsumedStreamResult>(
 						() => this.consumeStream(this.options.provider.sendMessage(
@@ -237,6 +240,9 @@ export class RunLoop {
 										input: failedAttemptTokens.input + result.inputTokens,
 										output: failedAttemptTokens.output + result.outputTokens,
 									};
+									// Price each attempt on its own: long-context tiers
+									// depend on one request's input, not the sum.
+									failedAttemptCostUsd += this.computeTurnCost(usageOf(result));
 								}
 							},
 							onStatus: (status) => this.reportProgress(formatRetryStatus(status)),
@@ -246,6 +252,9 @@ export class RunLoop {
 				} finally {
 					request.close();
 				}
+				// Price the successful attempt before folding failed attempts' token
+				// counts in for reporting.
+				const turnCostUsd = this.computeTurnCost(usageOf(streamResult)) + failedAttemptCostUsd;
 				streamResult = {
 					...streamResult,
 					inputTokens: streamResult.inputTokens + failedAttemptTokens.input,
@@ -261,7 +270,6 @@ export class RunLoop {
 				// parent/siblings/children sharing the cell observe it), and fold the
 				// turn into the per-subtree accumulator. For sub-agents the cell is
 				// both-Infinity, so this changes nothing observable.
-				const turnCostUsd = this.computeTurnCost(streamResult.inputTokens, streamResult.outputTokens);
 				decrementAggregate(runContext.budget, turnCostUsd, 1);
 				runContext.subtreeConsumed.costUsd += turnCostUsd;
 				runContext.subtreeConsumed.iterations += 1;
@@ -500,7 +508,7 @@ export class RunLoop {
 			// aggregate cell and fire onTurnComplete. Without this, turn.complete's
 			// cost_usd under-reports precisely on capped runs (the wind-down call's
 			// cost was real but invisible to both the cell and the per-turn log).
-			const windDownCostUsd = this.computeTurnCost(streamResult.inputTokens, streamResult.outputTokens);
+			const windDownCostUsd = this.computeTurnCost(usageOf(streamResult));
 			decrementAggregate(runContext.budget, windDownCostUsd, 1);
 			runContext.subtreeConsumed.costUsd += windDownCostUsd;
 			runContext.subtreeConsumed.iterations += 1;
@@ -543,10 +551,10 @@ export class RunLoop {
 	 * `calculateCost`). When no `settings` are supplied (e.g. sub-agents) cost is
 	 * `0`, so the cost cell is never drawn down and behavior is unchanged.
 	 */
-	private computeTurnCost(inputTokens: number, outputTokens: number): number {
+	private computeTurnCost(usage: TokenUsage): number {
 		const settings = this.options.settings;
 		if (!settings) return 0;
-		return computeTurnCostUsd(inputTokens, outputTokens, this.options.model, settings);
+		return computeTurnCostUsd(usage, this.options.model, settings);
 	}
 
 	/** Build the per-turn summary handed to `onTurnComplete`. */
@@ -615,6 +623,7 @@ export class RunLoop {
 		const toolCalls: ToolCallInfo[] = [];
 		let inputTokens = 0;
 		let outputTokens = 0;
+		let cache: CacheUsage | undefined;
 		let cutOff = false;
 		let usageReported = false;
 
@@ -656,6 +665,7 @@ export class RunLoop {
 					usageReported = true;
 					inputTokens = event.inputTokens;
 					outputTokens = event.outputTokens;
+					cache = event.cache;
 					break;
 
 				case "error":
@@ -675,7 +685,7 @@ export class RunLoop {
 			outputTokens = estimateCutOffOutputTokens(text, thinking, toolCalls);
 		}
 
-		return { type: "complete", text, toolCalls, inputTokens, outputTokens };
+		return { type: "complete", text, toolCalls, inputTokens, outputTokens, ...(cache ? { cache } : {}) };
 	}
 }
 
@@ -684,7 +694,7 @@ export class RunLoop {
 // ---------------------------------------------------------------------------
 
 type ConsumedStreamResult =
-	| { type: "complete"; text: string; toolCalls: ToolCallInfo[]; inputTokens: number; outputTokens: number }
+	| { type: "complete"; text: string; toolCalls: ToolCallInfo[]; inputTokens: number; outputTokens: number; cache?: CacheUsage }
 	| { type: "error"; text: string; toolCalls: []; inputTokens: number; outputTokens: number; error: string; code?: ProviderErrorCode; retryable?: boolean }
 	| { type: "cancelled"; text: string; toolCalls: []; inputTokens: number; outputTokens: number };
 

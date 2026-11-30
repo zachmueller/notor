@@ -24,14 +24,14 @@ function handleEvent(
 	provider: AnthropicProvider,
 	eventType: string,
 	data: Record<string, unknown>,
-	streamState: { pendingInputTokens: number } = { pendingInputTokens: 0 },
+	streamState: { pendingUsage: Record<string, unknown> } = { pendingUsage: {} },
 ): StreamChunk[] {
 	// handleAnthropicEvent is private; access via cast for a focused unit test.
 	const handle = (provider as unknown as {
 		handleAnthropicEvent: (
 			eventType: string,
 			data: Record<string, unknown>,
-			streamState: { pendingInputTokens: number },
+			streamState: { pendingUsage: Record<string, unknown> },
 		) => Iterable<StreamChunk>;
 	}).handleAnthropicEvent.bind(provider);
 	return [...handle(eventType, data, streamState)];
@@ -72,7 +72,7 @@ describe("AnthropicProvider — stop_reason on message_end", () => {
 			makeProvider(),
 			"message_delta",
 			{ stop_reason: "max_tokens", usage: { output_tokens: 4096 } },
-			{ pendingInputTokens: 12 },
+			{ pendingUsage: { input_tokens: 12 } },
 		);
 		expect(chunks).toEqual([
 			{ type: "message_end", input_tokens: 12, output_tokens: 4096, stop_reason: "max_tokens" },
@@ -84,11 +84,48 @@ describe("AnthropicProvider — stop_reason on message_end", () => {
 			makeProvider(),
 			"message_delta",
 			{ stop_reason: "end_turn", usage: { output_tokens: 10 } },
-			{ pendingInputTokens: 5 },
+			{ pendingUsage: { input_tokens: 5 } },
 		);
 		expect(chunks).toEqual([
 			{ type: "message_end", input_tokens: 5, output_tokens: 10, stop_reason: "end_turn" },
 		]);
+	});
+});
+
+describe("AnthropicProvider — prompt-cache usage on message_end", () => {
+	it("folds cache reads and TTL-split writes from message_start into the total", () => {
+		const provider = makeProvider();
+		const state = { pendingUsage: {} };
+		handleEvent(provider, "message_start", {
+			message: {
+				usage: {
+					input_tokens: 14,
+					cache_read_input_tokens: 1000,
+					cache_creation_input_tokens: 300,
+					cache_creation: { ephemeral_5m_input_tokens: 100, ephemeral_1h_input_tokens: 200 },
+				},
+			},
+		}, state);
+		const chunks = handleEvent(provider, "message_delta", { stop_reason: "end_turn", usage: { output_tokens: 7 } }, state);
+		expect(chunks).toEqual([{
+			type: "message_end",
+			input_tokens: 1314,
+			output_tokens: 7,
+			cache_read_tokens: 1000,
+			cache_writes: [{ ttl_minutes: 5, tokens: 100 }, { ttl_minutes: 60, tokens: 200 }],
+			stop_reason: "end_turn",
+		}]);
+	});
+
+	it("keeps message_start's counts when message_delta repeats them as null", () => {
+		const provider = makeProvider();
+		const state = { pendingUsage: {} };
+		handleEvent(provider, "message_start", { message: { usage: { input_tokens: 20, cache_read_input_tokens: 80 } } }, state);
+		const chunks = handleEvent(provider, "message_delta", {
+			stop_reason: "end_turn",
+			usage: { output_tokens: 3, input_tokens: null, cache_read_input_tokens: null },
+		}, state);
+		expect(chunks[0]).toMatchObject({ input_tokens: 100, cache_read_tokens: 80, output_tokens: 3 });
 	});
 });
 

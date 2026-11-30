@@ -156,8 +156,6 @@ export function groupModels(models: ModelInfo[]): ModelGroup[] {
 				model: {
 					...model,
 					context_window: extWindow,
-					input_price_per_1k: extCtx.input_price_per_1k ?? model.input_price_per_1k,
-					output_price_per_1k: extCtx.output_price_per_1k ?? model.output_price_per_1k,
 				},
 				region: geo,
 				contextLabel: formatContextLabel(extWindow),

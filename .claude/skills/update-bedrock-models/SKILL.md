@@ -123,6 +123,21 @@ table's existing conventions **exactly**:
   `// verify` (Bedrock partner rates are not exposed by the control plane).
 - Only add the geo prefixes the driver actually returned. Don't speculate `eu.`/`apac.`.
 
+**Copy the card's whole price table, not just input/output** (see
+[pricing.ts](src/providers/pricing.ts) for how these are applied):
+- **Cache rates.** Set `cache_read_price_per_1k` when reads aren't 0.1× input, and
+  `cache_write_price_per_1k` when the default write isn't 1.25× input. OpenAI/Kimi
+  cards' "30-minute cache write" goes in `cache_write_price_per_1k`: implicit-cache
+  writes arrive on Converse with no TTL. Add `cache_write_prices_by_ttl` (minutes →
+  rate) only when a TTL-specific rate differs from 1.25× (≤5 min) / 2× (longer).
+- **Long-context tiers.** A "long context (more than N input tokens)" table becomes
+  `price_tiers: [{ above_input_tokens: N, input…, output…, cache_read…, cache_write… }]`
+  — the whole request bills at the tier, and cache rates usually change with it.
+- Never put prices on `extended_context` — the 1M variant's cost comes from the
+  request size via `price_tiers`, not from which variant was picked.
+- Claude cards say "see pricing page"; use Anthropic's list rates
+  (platform.claude.com/docs/en/about-claude/pricing) flagged `// verify`.
+
 **Thinking needs a code change only if the driver's `mode=` is wrong** vs your probe:
 - New model probes as `effort` and driver already shows `effort` → **no change**
   (`getThinkingMode` defaults new models to `effort`). This is the common case.
@@ -133,6 +148,7 @@ table's existing conventions **exactly**:
 
 Then add/extend tests in the sibling test files (mirror the existing cases):
 [model-metadata.test.ts](src/providers/model-metadata.test.ts) (context windows),
+[pricing.test.ts](src/providers/pricing.test.ts) (cache rates and tiers for the new entries),
 [thinking-config.test.ts](src/providers/thinking-config.test.ts) (`supportsThinking` /
 `getThinkingMode`), [model-grouping.test.ts](src/providers/model-grouping.test.ts)
 (label + 1M-variant synthesis).

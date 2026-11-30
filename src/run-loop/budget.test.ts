@@ -57,11 +57,11 @@ describe("budget — computeTurnCostUsd", () => {
 	it("prices a turn from user-configured per-1k pricing", () => {
 		const settings = makeSettings({ "test-model": { input: 3, output: 15 } });
 		// 1000 in @ $3/1k + 500 out @ $15/1k = 3 + 7.5 = 10.5
-		expect(computeTurnCostUsd(1000, 500, "test-model", settings)).toBeCloseTo(10.5);
+		expect(computeTurnCostUsd({ input_tokens: 1000, output_tokens: 500 }, "test-model", settings)).toBeCloseTo(10.5);
 	});
 
 	it("returns 0 when no pricing is configured (unknown model → no draw-down)", () => {
-		expect(computeTurnCostUsd(1000, 500, "unpriced-model", makeSettings())).toBe(0);
+		expect(computeTurnCostUsd({ input_tokens: 1000, output_tokens: 500 }, "unpriced-model", makeSettings())).toBe(0);
 	});
 });
 

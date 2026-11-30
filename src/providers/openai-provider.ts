@@ -30,6 +30,7 @@ import { logger } from "../utils/logger";
 import { resolveOpenAIReasoning } from "./thinking-config";
 import { supportsThinking } from "./model-metadata";
 import { contextOverflowMessage, noteContextOverflow } from "./context-overflow";
+import { fromOpenAIUsage } from "./token-usage";
 
 const log = logger("OpenAIProvider");
 
@@ -333,8 +334,7 @@ export class OpenAIProvider implements LLMProvider {
 					});
 					yield {
 						type: "message_end",
-						input_tokens: parsed.usage.prompt_tokens ?? 0,
-						output_tokens: parsed.usage.completion_tokens ?? 0,
+						...fromOpenAIUsage(parsed.usage),
 						stop_reason: finishReason,
 					};
 				}

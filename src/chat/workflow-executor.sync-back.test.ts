@@ -26,6 +26,7 @@ vi.mock("../mcp/mcp-tool-adapter", () => ({ isMcpTool: () => false }));
 vi.mock("../providers/model-metadata", () => ({
 	getContextWindow: () => 128_000,
 	getModelMetadata: () => null,
+	getBundledPricing: () => null,
 }));
 // No vault read — return a fixed assembled prompt.
 vi.mock("../workflows/workflow-executor", () => ({

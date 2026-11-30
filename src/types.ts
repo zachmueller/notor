@@ -294,6 +294,10 @@ export interface Message {
 	input_tokens?: number | null;
 	/** Output token count for this message (null for non-LLM messages). */
 	output_tokens?: number | null;
+	/** Prompt tokens served from the cache (part of input_tokens; omitted when 0). */
+	cache_read_tokens?: number;
+	/** Prompt tokens written to the cache, all TTLs (part of input_tokens; omitted when 0). */
+	cache_write_tokens?: number;
 	/** Estimated cost for this message (null if pricing unavailable). */
 	cost_estimate?: number | null;
 	/** Provider instance that produced this assistant message (LLM turns only). */

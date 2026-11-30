@@ -29,16 +29,22 @@ import { supportsThinking } from "./model-metadata";
 import { contextOverflowMessage, noteContextOverflow } from "./context-overflow";
 import { recordApiModelLimits } from "./model-limits";
 import { sanitizeToolCallId } from "./tool-call-id";
+import { fromAnthropicUsage, type AnthropicWireUsage } from "./token-usage";
 
 const log = logger("AnthropicProvider");
+
+/** Copy only the fields that are set (not null/undefined). */
+function definedFields<T extends object>(obj: T): Partial<T> {
+	return Object.fromEntries(Object.entries(obj).filter(([, v]) => v != null)) as Partial<T>;
+}
 
 /** Minimal shape of Anthropic SSE event data payloads (raw JSON, no SDK dependency). */
 interface AnthropicEventData {
 	content_block?: { type?: string; id?: string; name?: string; thinking?: string };
 	delta?: { type?: string; text?: string; partial_json?: string; thinking?: string };
 	index?: number;
-	usage?: { input_tokens?: number; output_tokens?: number };
-	message?: { usage?: { input_tokens?: number } };
+	usage?: AnthropicWireUsage;
+	message?: { usage?: AnthropicWireUsage };
 	/** Stop reason on the message_delta event (e.g. "end_turn", "max_tokens"). */
 	stop_reason?: string | null;
 	error?: { type?: string; message?: string };
@@ -381,7 +387,7 @@ export class AnthropicProvider implements LLMProvider {
 		const decoder = new TextDecoder();
 		let buffer = "";
 		let currentEventType = "";
-		const streamState = { pendingInputTokens: 0 };
+		const streamState: { pendingUsage: AnthropicWireUsage } = { pendingUsage: {} };
 
 		try {
 			while (true) {
@@ -436,7 +442,7 @@ export class AnthropicProvider implements LLMProvider {
 	private *handleAnthropicEvent(
 		eventType: string,
 		data: AnthropicEventData,
-		streamState: { pendingInputTokens: number }
+		streamState: { pendingUsage: AnthropicWireUsage }
 	): Iterable<StreamChunk> {
 		switch (eventType) {
 			case "content_block_start": {
@@ -492,11 +498,16 @@ export class AnthropicProvider implements LLMProvider {
 			case "message_delta": {
 				// Contains stop_reason and usage. output_tokens comes from
 				// message_delta; input_tokens was captured from message_start.
+				// message_delta's usage carries cumulative counts; when it repeats
+				// the input/cache fields (e.g. after server-tool use) they win over
+				// message_start's.
 				if (data.usage) {
 					yield {
 						type: "message_end",
-						input_tokens: streamState.pendingInputTokens,
-						output_tokens: data.usage.output_tokens ?? 0,
+						...fromAnthropicUsage(
+							{ ...streamState.pendingUsage, ...definedFields(data.usage) },
+							data.usage.output_tokens ?? 0,
+						),
 						stop_reason: data.stop_reason ?? undefined,
 					};
 				}
@@ -504,11 +515,10 @@ export class AnthropicProvider implements LLMProvider {
 			}
 
 			case "message_start": {
-				// Anthropic sends input_tokens in message_start (nested at
-				// data.message.usage.input_tokens). message_delta only has
-				// output_tokens, so we capture input here for later emission.
-				streamState.pendingInputTokens =
-					data.message?.usage?.input_tokens ?? 0;
+				// Anthropic sends input and cache counts in message_start (nested
+				// at data.message.usage). message_delta only guarantees
+				// output_tokens, so we capture these here for later emission.
+				streamState.pendingUsage = data.message?.usage ?? {};
 				break;
 			}
 

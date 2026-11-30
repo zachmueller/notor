@@ -33,6 +33,7 @@ import {
 	isBetaRejected,
 	reportFallbackContextWindow,
 } from "./model-limits";
+import type { PricingSchedule, PriceTier } from "./pricing";
 
 const log = logger("ModelMetadata");
 
@@ -46,8 +47,6 @@ export const DEFAULT_CONTEXT_WINDOW = 128_000;
 export interface ExtendedContext {
 	context_window: number;
 	beta_flag: string;
-	input_price_per_1k?: number;
-	output_price_per_1k?: number;
 	/**
 	 * The extended window is the model's default: the beta flag is sent on
 	 * every request and the picker shows no separate 1M variant. If Bedrock
@@ -64,6 +63,24 @@ export interface ModelMetadataEntry {
 	context_window: number;
 	input_price_per_1k: number | null;
 	output_price_per_1k: number | null;
+	/**
+	 * Cache-read rate. Omit when it's the classic 0.1× input (see pricing.ts
+	 * for the fallback multipliers).
+	 */
+	cache_read_price_per_1k?: number;
+	/**
+	 * Default cache-write rate: writes whose TTL the provider doesn't report
+	 * (e.g. implicit caching on OpenAI-on-Bedrock, billed as a 30-minute write)
+	 * and TTLs ≤ 5 min. Omit when it's 1.25× input.
+	 */
+	cache_write_price_per_1k?: number;
+	/** Cache-write rates by TTL in minutes. Omit when 5m = 1.25× and 1h = 2× input. */
+	cache_write_prices_by_ttl?: Record<string, number>;
+	/**
+	 * Long-context tiers: when ONE request's total input (cache included)
+	 * exceeds a tier's threshold, the whole request bills at that tier.
+	 */
+	price_tiers?: PriceTier[];
 	display_name?: string;
 	extended_context?: ExtendedContext;
 }
@@ -84,14 +101,14 @@ const MODEL_METADATA: Record<string, ModelMetadataEntry> = {
 	// -----------------------------------------------------------------------
 	"claude-opus-5": {
 		context_window: 200_000,
-		input_price_per_1k: 0.015, // verify pricing
-		output_price_per_1k: 0.075, // verify pricing
+		input_price_per_1k: 0.005, // verify pricing
+		output_price_per_1k: 0.025, // verify pricing
 		display_name: "Claude Opus 5",
 	},
 	"claude-sonnet-5": {
 		context_window: 200_000,
-		input_price_per_1k: 0.003, // verify pricing
-		output_price_per_1k: 0.015, // verify pricing
+		input_price_per_1k: 0.002, // verify pricing
+		output_price_per_1k: 0.01, // verify pricing
 		display_name: "Claude Sonnet 5",
 	},
 	"claude-fable-5": {
@@ -106,18 +123,21 @@ const MODEL_METADATA: Record<string, ModelMetadataEntry> = {
 		context_window: 1_000_000,
 		input_price_per_1k: 0.004,
 		output_price_per_1k: 0.020,
+		cache_read_price_per_1k: 0.0002,
 		display_name: "Claude Opus 5.5",
 	},
 	"claude-sonnet-5-5": {
 		context_window: 1_000_000,
 		input_price_per_1k: 0.002,
 		output_price_per_1k: 0.010,
+		cache_read_price_per_1k: 0.0001,
 		display_name: "Claude Sonnet 5.5",
 	},
 	"claude-fable-5-1": {
 		context_window: 1_000_000,
 		input_price_per_1k: 0.010,
 		output_price_per_1k: 0.050,
+		cache_read_price_per_1k: 0.00025,
 		display_name: "Claude Fable 5.1",
 	},
 	// Fable 5.2 — successor to Fable 5.1 at a lower list rate ($8/$40 per MTok).
@@ -125,32 +145,34 @@ const MODEL_METADATA: Record<string, ModelMetadataEntry> = {
 		context_window: 1_000_000,
 		input_price_per_1k: 0.008,
 		output_price_per_1k: 0.040,
+		cache_read_price_per_1k: 0.0002,
 		display_name: "Claude Fable 5.2",
 	},
-	// Haiku 5.5 bills prompts over 100K tokens at a higher tier ($0.50/$2.50
-	// per MTok); the rates here are the ≤100K tier.
+	// Haiku 5.5 bills prompts over 100K tokens (cache included) at a higher
+	// tier ($0.50/$2.50 per MTok, cache rates scaled the same) — `price_tiers`.
 	"claude-haiku-5-5": {
 		context_window: 1_000_000,
 		input_price_per_1k: 0.0001,
 		output_price_per_1k: 0.0005,
+		price_tiers: [{ above_input_tokens: 100_000, input_price_per_1k: 0.0005, output_price_per_1k: 0.0025 }],
 		display_name: "Claude Haiku 5.5",
 	},
 	"claude-opus-4-8": {
 		context_window: 200_000,
-		input_price_per_1k: 0.015, // verify pricing
-		output_price_per_1k: 0.075, // verify pricing
+		input_price_per_1k: 0.005, // verify pricing
+		output_price_per_1k: 0.025, // verify pricing
 		display_name: "Claude Opus 4.8",
 	},
 	"claude-opus-4-7": {
 		context_window: 200_000,
-		input_price_per_1k: 0.015, // verify pricing
-		output_price_per_1k: 0.075, // verify pricing
+		input_price_per_1k: 0.005, // verify pricing
+		output_price_per_1k: 0.025, // verify pricing
 		display_name: "Claude Opus 4.7",
 	},
 	"claude-opus-4-5": {
 		context_window: 200_000,
-		input_price_per_1k: 0.015, // verify pricing
-		output_price_per_1k: 0.075, // verify pricing
+		input_price_per_1k: 0.005, // verify pricing
+		output_price_per_1k: 0.025, // verify pricing
 		display_name: "Claude Opus 4.5",
 	},
 	"claude-opus-4-1": {
@@ -161,8 +183,8 @@ const MODEL_METADATA: Record<string, ModelMetadataEntry> = {
 	},
 	"claude-opus-4-6": {
 		context_window: 200_000,
-		input_price_per_1k: 0.015,
-		output_price_per_1k: 0.075,
+		input_price_per_1k: 0.005,
+		output_price_per_1k: 0.025,
 		display_name: "Claude Opus 4.6",
 	},
 	"claude-sonnet-4-6": {
@@ -179,8 +201,8 @@ const MODEL_METADATA: Record<string, ModelMetadataEntry> = {
 	},
 	"claude-haiku-4-5-20251001": {
 		context_window: 200_000,
-		input_price_per_1k: 0.0008,
-		output_price_per_1k: 0.004,
+		input_price_per_1k: 0.001,
+		output_price_per_1k: 0.005,
 		display_name: "Claude Haiku 4.5",
 	},
 	"claude-sonnet-4-20250514": {
@@ -328,49 +350,42 @@ const MODEL_METADATA: Record<string, ModelMetadataEntry> = {
 	// Covers us., eu., apac., and global. geographic prefixes.
 	// -----------------------------------------------------------------------
 
-	// Claude Opus 4.8 — 1M context beta supported (pricing copied from 4.6, verify)
+	// Claude Opus 4.8 — 1M context beta supported. Rates are Anthropic list
+	// prices (2026-12); Opus 4.6+ has no long-context premium.
 	"us.anthropic.claude-opus-4-8": {
 		context_window: 200_000,
-		input_price_per_1k: 0.015,
-		output_price_per_1k: 0.075,
+		input_price_per_1k: 0.005,
+		output_price_per_1k: 0.025,
 		extended_context: {
 			context_window: 1_000_000,
 			beta_flag: "context-1m-2025-08-07",
-			input_price_per_1k: 0.030,
-			output_price_per_1k: 0.150,
 		},
 	},
 	"eu.anthropic.claude-opus-4-8": {
 		context_window: 200_000,
-		input_price_per_1k: 0.015,
-		output_price_per_1k: 0.075,
+		input_price_per_1k: 0.005,
+		output_price_per_1k: 0.025,
 		extended_context: {
 			context_window: 1_000_000,
 			beta_flag: "context-1m-2025-08-07",
-			input_price_per_1k: 0.030,
-			output_price_per_1k: 0.150,
 		},
 	},
 	"apac.anthropic.claude-opus-4-8": {
 		context_window: 200_000,
-		input_price_per_1k: 0.015,
-		output_price_per_1k: 0.075,
+		input_price_per_1k: 0.005,
+		output_price_per_1k: 0.025,
 		extended_context: {
 			context_window: 1_000_000,
 			beta_flag: "context-1m-2025-08-07",
-			input_price_per_1k: 0.030,
-			output_price_per_1k: 0.150,
 		},
 	},
 	"global.anthropic.claude-opus-4-8": {
 		context_window: 200_000,
-		input_price_per_1k: 0.015,
-		output_price_per_1k: 0.075,
+		input_price_per_1k: 0.005,
+		output_price_per_1k: 0.025,
 		extended_context: {
 			context_window: 1_000_000,
 			beta_flag: "context-1m-2025-08-07",
-			input_price_per_1k: 0.030,
-			output_price_per_1k: 0.150,
 		},
 	},
 
@@ -378,26 +393,22 @@ const MODEL_METADATA: Record<string, ModelMetadataEntry> = {
 	// legacy thinking.type=enabled — live converse probe). us./global. only.
 	"us.anthropic.claude-opus-4-7": {
 		context_window: 200_000,
-		input_price_per_1k: 0.015, // verify pricing
-		output_price_per_1k: 0.075, // verify pricing
+		input_price_per_1k: 0.005, // verify pricing
+		output_price_per_1k: 0.025, // verify pricing
 		display_name: "Claude Opus 4.7",
 		extended_context: {
 			context_window: 1_000_000,
 			beta_flag: "context-1m-2025-08-07",
-			input_price_per_1k: 0.030, // verify
-			output_price_per_1k: 0.150, // verify
 		},
 	},
 	"global.anthropic.claude-opus-4-7": {
 		context_window: 200_000,
-		input_price_per_1k: 0.015, // verify pricing
-		output_price_per_1k: 0.075, // verify pricing
+		input_price_per_1k: 0.005, // verify pricing
+		output_price_per_1k: 0.025, // verify pricing
 		display_name: "Claude Opus 4.7",
 		extended_context: {
 			context_window: 1_000_000,
 			beta_flag: "context-1m-2025-08-07",
-			input_price_per_1k: 0.030, // verify
-			output_price_per_1k: 0.150, // verify
 		},
 	},
 
@@ -405,26 +416,22 @@ const MODEL_METADATA: Record<string, ModelMetadataEntry> = {
 	// reasoning transcript confirmed by live converse probe). us./global. only.
 	"us.anthropic.claude-opus-4-5-20251101-v1:0": {
 		context_window: 200_000,
-		input_price_per_1k: 0.015, // verify pricing
-		output_price_per_1k: 0.075, // verify pricing
+		input_price_per_1k: 0.005, // verify pricing
+		output_price_per_1k: 0.025, // verify pricing
 		display_name: "Claude Opus 4.5",
 		extended_context: {
 			context_window: 1_000_000,
 			beta_flag: "context-1m-2025-08-07",
-			input_price_per_1k: 0.030, // verify
-			output_price_per_1k: 0.150, // verify
 		},
 	},
 	"global.anthropic.claude-opus-4-5-20251101-v1:0": {
 		context_window: 200_000,
-		input_price_per_1k: 0.015, // verify pricing
-		output_price_per_1k: 0.075, // verify pricing
+		input_price_per_1k: 0.005, // verify pricing
+		output_price_per_1k: 0.025, // verify pricing
 		display_name: "Claude Opus 4.5",
 		extended_context: {
 			context_window: 1_000_000,
 			beta_flag: "context-1m-2025-08-07",
-			input_price_per_1k: 0.030, // verify
-			output_price_per_1k: 0.150, // verify
 		},
 	},
 
@@ -440,55 +447,47 @@ const MODEL_METADATA: Record<string, ModelMetadataEntry> = {
 	// default and need no LEGACY_ENABLED_THINKING_PATTERNS entry.
 	// -----------------------------------------------------------------------
 
-	// Claude Opus 5 — pricing copied from Opus 4.8 (verify)
+	// Claude Opus 5 — Anthropic list rates (2026-12, verify on Bedrock)
 	"us.anthropic.claude-opus-5": {
 		context_window: 200_000,
-		input_price_per_1k: 0.015,
-		output_price_per_1k: 0.075,
+		input_price_per_1k: 0.005,
+		output_price_per_1k: 0.025,
 		display_name: "Claude Opus 5",
 		extended_context: {
 			context_window: 1_000_000,
 			beta_flag: "context-1m-2025-08-07",
-			input_price_per_1k: 0.030,
-			output_price_per_1k: 0.150,
 		},
 	},
 	"global.anthropic.claude-opus-5": {
 		context_window: 200_000,
-		input_price_per_1k: 0.015,
-		output_price_per_1k: 0.075,
+		input_price_per_1k: 0.005,
+		output_price_per_1k: 0.025,
 		display_name: "Claude Opus 5",
 		extended_context: {
 			context_window: 1_000_000,
 			beta_flag: "context-1m-2025-08-07",
-			input_price_per_1k: 0.030,
-			output_price_per_1k: 0.150,
 		},
 	},
 
-	// Claude Sonnet 5 — pricing copied from Sonnet 4.6 (verify)
+	// Claude Sonnet 5 — Anthropic list rates (2026-12, verify on Bedrock)
 	"us.anthropic.claude-sonnet-5": {
 		context_window: 200_000,
-		input_price_per_1k: 0.003,
-		output_price_per_1k: 0.015,
+		input_price_per_1k: 0.002,
+		output_price_per_1k: 0.01,
 		display_name: "Claude Sonnet 5",
 		extended_context: {
 			context_window: 1_000_000,
 			beta_flag: "context-1m-2025-08-07",
-			input_price_per_1k: 0.006,
-			output_price_per_1k: 0.030,
 		},
 	},
 	"global.anthropic.claude-sonnet-5": {
 		context_window: 200_000,
-		input_price_per_1k: 0.003,
-		output_price_per_1k: 0.015,
+		input_price_per_1k: 0.002,
+		output_price_per_1k: 0.01,
 		display_name: "Claude Sonnet 5",
 		extended_context: {
 			context_window: 1_000_000,
 			beta_flag: "context-1m-2025-08-07",
-			input_price_per_1k: 0.006,
-			output_price_per_1k: 0.030,
 		},
 	},
 
@@ -502,8 +501,6 @@ const MODEL_METADATA: Record<string, ModelMetadataEntry> = {
 		extended_context: {
 			context_window: 1_000_000,
 			beta_flag: "context-1m-2025-08-07",
-			input_price_per_1k: 0.010, // verify
-			output_price_per_1k: 0.050, // verify
 		},
 	},
 	"global.anthropic.claude-fable-5": {
@@ -514,8 +511,6 @@ const MODEL_METADATA: Record<string, ModelMetadataEntry> = {
 		extended_context: {
 			context_window: 1_000_000,
 			beta_flag: "context-1m-2025-08-07",
-			input_price_per_1k: 0.010, // verify
-			output_price_per_1k: 0.050, // verify
 		},
 	},
 
@@ -539,6 +534,7 @@ const MODEL_METADATA: Record<string, ModelMetadataEntry> = {
 		context_window: 200_000,
 		input_price_per_1k: 0.004, // verify (Anthropic list rate; geo profiles may add ~10%)
 		output_price_per_1k: 0.020, // verify
+		cache_read_price_per_1k: 0.0002,
 		display_name: "Claude Opus 5.5",
 		extended_context: {
 			context_window: 1_000_000,
@@ -550,6 +546,7 @@ const MODEL_METADATA: Record<string, ModelMetadataEntry> = {
 		context_window: 200_000,
 		input_price_per_1k: 0.004, // verify (Anthropic list rate; geo profiles may add ~10%)
 		output_price_per_1k: 0.020, // verify
+		cache_read_price_per_1k: 0.0002,
 		display_name: "Claude Opus 5.5",
 		extended_context: {
 			context_window: 1_000_000,
@@ -563,6 +560,7 @@ const MODEL_METADATA: Record<string, ModelMetadataEntry> = {
 		context_window: 200_000,
 		input_price_per_1k: 0.002, // verify (Anthropic list rate; geo profiles may add ~10%)
 		output_price_per_1k: 0.010, // verify
+		cache_read_price_per_1k: 0.0001,
 		display_name: "Claude Sonnet 5.5",
 		extended_context: {
 			context_window: 1_000_000,
@@ -574,6 +572,7 @@ const MODEL_METADATA: Record<string, ModelMetadataEntry> = {
 		context_window: 200_000,
 		input_price_per_1k: 0.002, // verify (Anthropic list rate; geo profiles may add ~10%)
 		output_price_per_1k: 0.010, // verify
+		cache_read_price_per_1k: 0.0001,
 		display_name: "Claude Sonnet 5.5",
 		extended_context: {
 			context_window: 1_000_000,
@@ -587,6 +586,7 @@ const MODEL_METADATA: Record<string, ModelMetadataEntry> = {
 		context_window: 200_000,
 		input_price_per_1k: 0.010, // verify (Anthropic list rate; geo profiles may add ~10%)
 		output_price_per_1k: 0.050, // verify
+		cache_read_price_per_1k: 0.00025,
 		display_name: "Claude Fable 5.1",
 		extended_context: {
 			context_window: 1_000_000,
@@ -598,6 +598,7 @@ const MODEL_METADATA: Record<string, ModelMetadataEntry> = {
 		context_window: 200_000,
 		input_price_per_1k: 0.010, // verify (Anthropic list rate; geo profiles may add ~10%)
 		output_price_per_1k: 0.050, // verify
+		cache_read_price_per_1k: 0.00025,
 		display_name: "Claude Fable 5.1",
 		extended_context: {
 			context_window: 1_000_000,
@@ -614,6 +615,7 @@ const MODEL_METADATA: Record<string, ModelMetadataEntry> = {
 		context_window: 200_000,
 		input_price_per_1k: 0.008, // verify (Anthropic list rate; geo profiles may add ~10%)
 		output_price_per_1k: 0.040, // verify
+		cache_read_price_per_1k: 0.0002,
 		display_name: "Claude Fable 5.2",
 		extended_context: {
 			context_window: 1_000_000,
@@ -625,6 +627,7 @@ const MODEL_METADATA: Record<string, ModelMetadataEntry> = {
 		context_window: 200_000,
 		input_price_per_1k: 0.008, // verify (Anthropic list rate; geo profiles may add ~10%)
 		output_price_per_1k: 0.040, // verify
+		cache_read_price_per_1k: 0.0002,
 		display_name: "Claude Fable 5.2",
 		extended_context: {
 			context_window: 1_000_000,
@@ -636,11 +639,12 @@ const MODEL_METADATA: Record<string, ModelMetadataEntry> = {
 	// Claude Haiku 5.5 — same live probe results as the rest of the series
 	// (2026-10), plus adaptive + display=summarized streams reasoning text.
 	// Unlike the others it has a long-context premium: prompts over 100K tokens
-	// bill at $0.50/$2.50 per MTok. Base rates below are the ≤100K tier.
+	// bill at $0.50/$2.50 per MTok (`price_tiers`).
 	"us.anthropic.claude-haiku-5-5": {
 		context_window: 200_000,
 		input_price_per_1k: 0.0001, // verify (Anthropic list rate; geo profiles may add ~10%)
 		output_price_per_1k: 0.0005, // verify
+		price_tiers: [{ above_input_tokens: 100_000, input_price_per_1k: 0.0005, output_price_per_1k: 0.0025 }],
 		display_name: "Claude Haiku 5.5",
 		extended_context: {
 			context_window: 1_000_000,
@@ -652,6 +656,7 @@ const MODEL_METADATA: Record<string, ModelMetadataEntry> = {
 		context_window: 200_000,
 		input_price_per_1k: 0.0001, // verify (Anthropic list rate; geo profiles may add ~10%)
 		output_price_per_1k: 0.0005, // verify
+		price_tiers: [{ above_input_tokens: 100_000, input_price_per_1k: 0.0005, output_price_per_1k: 0.0025 }],
 		display_name: "Claude Haiku 5.5",
 		extended_context: {
 			context_window: 1_000_000,
@@ -663,24 +668,20 @@ const MODEL_METADATA: Record<string, ModelMetadataEntry> = {
 	// Claude Opus 4.6 — 1M context beta supported
 	"us.anthropic.claude-opus-4-6-v1": {
 		context_window: 200_000,
-		input_price_per_1k: 0.015,
-		output_price_per_1k: 0.075,
+		input_price_per_1k: 0.005,
+		output_price_per_1k: 0.025,
 		extended_context: {
 			context_window: 1_000_000,
 			beta_flag: "context-1m-2025-08-07",
-			input_price_per_1k: 0.030,
-			output_price_per_1k: 0.150,
 		},
 	},
 	"global.anthropic.claude-opus-4-6-v1": {
 		context_window: 200_000,
-		input_price_per_1k: 0.015,
-		output_price_per_1k: 0.075,
+		input_price_per_1k: 0.005,
+		output_price_per_1k: 0.025,
 		extended_context: {
 			context_window: 1_000_000,
 			beta_flag: "context-1m-2025-08-07",
-			input_price_per_1k: 0.030,
-			output_price_per_1k: 0.150,
 		},
 	},
 
@@ -692,8 +693,6 @@ const MODEL_METADATA: Record<string, ModelMetadataEntry> = {
 		extended_context: {
 			context_window: 1_000_000,
 			beta_flag: "context-1m-2025-08-07",
-			input_price_per_1k: 0.006,
-			output_price_per_1k: 0.030,
 		},
 	},
 	"eu.anthropic.claude-sonnet-4-6": {
@@ -703,8 +702,6 @@ const MODEL_METADATA: Record<string, ModelMetadataEntry> = {
 		extended_context: {
 			context_window: 1_000_000,
 			beta_flag: "context-1m-2025-08-07",
-			input_price_per_1k: 0.006,
-			output_price_per_1k: 0.030,
 		},
 	},
 	"apac.anthropic.claude-sonnet-4-6": {
@@ -714,8 +711,6 @@ const MODEL_METADATA: Record<string, ModelMetadataEntry> = {
 		extended_context: {
 			context_window: 1_000_000,
 			beta_flag: "context-1m-2025-08-07",
-			input_price_per_1k: 0.006,
-			output_price_per_1k: 0.030,
 		},
 	},
 	"global.anthropic.claude-sonnet-4-6": {
@@ -725,8 +720,6 @@ const MODEL_METADATA: Record<string, ModelMetadataEntry> = {
 		extended_context: {
 			context_window: 1_000_000,
 			beta_flag: "context-1m-2025-08-07",
-			input_price_per_1k: 0.006,
-			output_price_per_1k: 0.030,
 		},
 	},
 
@@ -755,23 +748,23 @@ const MODEL_METADATA: Record<string, ModelMetadataEntry> = {
 	// Claude Haiku 4.5
 	"us.anthropic.claude-haiku-4-5-20251001-v1:0": {
 		context_window: 200_000,
-		input_price_per_1k: 0.0008,
-		output_price_per_1k: 0.004,
+		input_price_per_1k: 0.001,
+		output_price_per_1k: 0.005,
 	},
 	"eu.anthropic.claude-haiku-4-5-20251001-v1:0": {
 		context_window: 200_000,
-		input_price_per_1k: 0.0008,
-		output_price_per_1k: 0.004,
+		input_price_per_1k: 0.001,
+		output_price_per_1k: 0.005,
 	},
 	"apac.anthropic.claude-haiku-4-5-20251001-v1:0": {
 		context_window: 200_000,
-		input_price_per_1k: 0.0008,
-		output_price_per_1k: 0.004,
+		input_price_per_1k: 0.001,
+		output_price_per_1k: 0.005,
 	},
 	"global.anthropic.claude-haiku-4-5-20251001-v1:0": {
 		context_window: 200_000,
-		input_price_per_1k: 0.0008,
-		output_price_per_1k: 0.004,
+		input_price_per_1k: 0.001,
+		output_price_per_1k: 0.005,
 	},
 
 	// Claude Sonnet 4 — 1M context beta supported
@@ -782,8 +775,6 @@ const MODEL_METADATA: Record<string, ModelMetadataEntry> = {
 		extended_context: {
 			context_window: 1_000_000,
 			beta_flag: "context-1m-2025-08-07",
-			input_price_per_1k: 0.006,
-			output_price_per_1k: 0.030,
 		},
 	},
 	"eu.anthropic.claude-sonnet-4-20250514-v1:0": {
@@ -793,8 +784,6 @@ const MODEL_METADATA: Record<string, ModelMetadataEntry> = {
 		extended_context: {
 			context_window: 1_000_000,
 			beta_flag: "context-1m-2025-08-07",
-			input_price_per_1k: 0.006,
-			output_price_per_1k: 0.030,
 		},
 	},
 	"apac.anthropic.claude-sonnet-4-20250514-v1:0": {
@@ -804,8 +793,6 @@ const MODEL_METADATA: Record<string, ModelMetadataEntry> = {
 		extended_context: {
 			context_window: 1_000_000,
 			beta_flag: "context-1m-2025-08-07",
-			input_price_per_1k: 0.006,
-			output_price_per_1k: 0.030,
 		},
 	},
 	"global.anthropic.claude-sonnet-4-20250514-v1:0": {
@@ -815,8 +802,6 @@ const MODEL_METADATA: Record<string, ModelMetadataEntry> = {
 		extended_context: {
 			context_window: 1_000_000,
 			beta_flag: "context-1m-2025-08-07",
-			input_price_per_1k: 0.006,
-			output_price_per_1k: 0.030,
 		},
 	},
 
@@ -1079,160 +1064,232 @@ const MODEL_METADATA: Record<string, ModelMetadataEntry> = {
 	// AWS Bedrock — OpenAI inference profiles
 	// -----------------------------------------------------------------------
 	// Context windows and Standard-tier rates from the AWS model cards
-	// (2026-10). Prices are the short-context rate (≤272K input); requests
-	// above 272K input are billed at roughly 2x for the whole request.
-	// Geo (us.) profiles carry a 10% premium over global.
+	// (2026-10/11). Base rates are the short-context rate (≤272K input);
+	// `price_tiers` carries the long-context rate the whole request bills at
+	// above 272K. GPT-5.6+ cache implicitly on Converse: reads are billed at
+	// `cache_read_price_per_1k` and writes (reported with no TTL) at the cards'
+	// 30-minute `cache_write_price_per_1k`. Geo (us.) profiles carry a 10%
+	// premium over global.
 	// GPT-5.4 / GPT-5.5: the model cards list bedrock-mantle only (no
 	// bedrock-runtime Converse), but the profiles are ACTIVE so they still list.
 	// Their us./global. rates are not published — In-Region rate (us.) and the
-	// OpenAI base rate (global.) used here.
+	// OpenAI base rate (global.) used here; their long-context global rates are
+	// the In-Region rate ÷ 1.1 (verify). Neither caches on Converse.
 	"us.openai.gpt-5.4": {
 		context_window: 1_050_000,
 		input_price_per_1k: 0.00275, // verify pricing
 		output_price_per_1k: 0.0165, // verify pricing
+		price_tiers: [{ above_input_tokens: 272_000, input_price_per_1k: 0.0055, output_price_per_1k: 0.02475 }],
 	},
 	"global.openai.gpt-5.4": {
 		context_window: 1_050_000,
 		input_price_per_1k: 0.0025, // verify pricing
 		output_price_per_1k: 0.015, // verify pricing
+		price_tiers: [{ above_input_tokens: 272_000, input_price_per_1k: 0.005, output_price_per_1k: 0.0225 }],
 	},
 	"us.openai.gpt-5.5": {
 		context_window: 1_050_000,
 		input_price_per_1k: 0.0055, // verify pricing
 		output_price_per_1k: 0.033, // verify pricing
+		price_tiers: [{ above_input_tokens: 272_000, input_price_per_1k: 0.011, output_price_per_1k: 0.0495 }],
 	},
 	"global.openai.gpt-5.5": {
 		context_window: 1_050_000,
 		input_price_per_1k: 0.005, // verify pricing
-		output_price_per_1k: 0.030, // verify pricing
+		output_price_per_1k: 0.03, // verify pricing
+		price_tiers: [{ above_input_tokens: 272_000, input_price_per_1k: 0.01, output_price_per_1k: 0.045 }],
 	},
 	"us.openai.gpt-5.6-sol": {
 		context_window: 1_050_000,
 		input_price_per_1k: 0.0044, // verify pricing
 		output_price_per_1k: 0.022, // verify pricing
+		cache_read_price_per_1k: 0.00044,
+		cache_write_price_per_1k: 0.0055,
+		price_tiers: [{ above_input_tokens: 272_000, input_price_per_1k: 0.0088, output_price_per_1k: 0.033, cache_read_price_per_1k: 0.00088, cache_write_price_per_1k: 0.011 }],
 	},
 	"global.openai.gpt-5.6-sol": {
 		context_window: 1_050_000,
 		input_price_per_1k: 0.004, // verify pricing
-		output_price_per_1k: 0.020, // verify pricing
+		output_price_per_1k: 0.02, // verify pricing
+		cache_read_price_per_1k: 0.0004,
+		cache_write_price_per_1k: 0.005,
+		price_tiers: [{ above_input_tokens: 272_000, input_price_per_1k: 0.008, output_price_per_1k: 0.03, cache_read_price_per_1k: 0.0008, cache_write_price_per_1k: 0.01 }],
 	},
 	"us.openai.gpt-5.6-terra": {
 		context_window: 1_050_000,
 		input_price_per_1k: 0.0022, // verify pricing
 		output_price_per_1k: 0.0132, // verify pricing
+		cache_read_price_per_1k: 0.00022,
+		cache_write_price_per_1k: 0.00275,
+		price_tiers: [{ above_input_tokens: 272_000, input_price_per_1k: 0.0044, output_price_per_1k: 0.0198, cache_read_price_per_1k: 0.00044, cache_write_price_per_1k: 0.0055 }],
 	},
 	"global.openai.gpt-5.6-terra": {
 		context_window: 1_050_000,
 		input_price_per_1k: 0.002, // verify pricing
 		output_price_per_1k: 0.012, // verify pricing
+		cache_read_price_per_1k: 0.0002,
+		cache_write_price_per_1k: 0.0025,
+		price_tiers: [{ above_input_tokens: 272_000, input_price_per_1k: 0.004, output_price_per_1k: 0.018, cache_read_price_per_1k: 0.0004, cache_write_price_per_1k: 0.005 }],
 	},
 	"us.openai.gpt-5.6-luna": {
 		context_window: 1_050_000,
 		input_price_per_1k: 0.00022, // verify pricing
 		output_price_per_1k: 0.00132, // verify pricing
+		cache_read_price_per_1k: 0.000022,
+		cache_write_price_per_1k: 0.000275,
+		price_tiers: [{ above_input_tokens: 272_000, input_price_per_1k: 0.00044, output_price_per_1k: 0.00198, cache_read_price_per_1k: 0.000044, cache_write_price_per_1k: 0.00055 }],
 	},
 	"global.openai.gpt-5.6-luna": {
 		context_window: 1_050_000,
 		input_price_per_1k: 0.0002, // verify pricing
 		output_price_per_1k: 0.0012, // verify pricing
+		cache_read_price_per_1k: 0.00002,
+		cache_write_price_per_1k: 0.00025,
+		price_tiers: [{ above_input_tokens: 272_000, input_price_per_1k: 0.0004, output_price_per_1k: 0.0018, cache_read_price_per_1k: 0.00004, cache_write_price_per_1k: 0.0005 }],
 	},
 	"us.openai.gpt-6-astra": {
 		context_window: 1_050_000,
 		input_price_per_1k: 0.011, // verify pricing
 		output_price_per_1k: 0.055, // verify pricing
+		cache_read_price_per_1k: 0.0011,
+		cache_write_price_per_1k: 0.01375,
+		price_tiers: [{ above_input_tokens: 272_000, input_price_per_1k: 0.022, output_price_per_1k: 0.0825, cache_read_price_per_1k: 0.0022, cache_write_price_per_1k: 0.0275 }],
 	},
 	"global.openai.gpt-6-astra": {
 		context_window: 1_050_000,
-		input_price_per_1k: 0.010, // verify pricing
-		output_price_per_1k: 0.050, // verify pricing
+		input_price_per_1k: 0.01, // verify pricing
+		output_price_per_1k: 0.05, // verify pricing
+		cache_read_price_per_1k: 0.001,
+		cache_write_price_per_1k: 0.0125,
+		price_tiers: [{ above_input_tokens: 272_000, input_price_per_1k: 0.02, output_price_per_1k: 0.075, cache_read_price_per_1k: 0.002, cache_write_price_per_1k: 0.025 }],
 	},
 	"us.openai.gpt-6-sol": {
 		context_window: 1_050_000,
 		input_price_per_1k: 0.0022, // verify pricing
 		output_price_per_1k: 0.011, // verify pricing
+		cache_read_price_per_1k: 0.00022,
+		cache_write_price_per_1k: 0.00275,
+		price_tiers: [{ above_input_tokens: 272_000, input_price_per_1k: 0.0044, output_price_per_1k: 0.0165, cache_read_price_per_1k: 0.00044, cache_write_price_per_1k: 0.0055 }],
 	},
 	"global.openai.gpt-6-sol": {
 		context_window: 1_050_000,
 		input_price_per_1k: 0.002, // verify pricing
-		output_price_per_1k: 0.010, // verify pricing
+		output_price_per_1k: 0.01, // verify pricing
+		cache_read_price_per_1k: 0.0002,
+		cache_write_price_per_1k: 0.0025,
+		price_tiers: [{ above_input_tokens: 272_000, input_price_per_1k: 0.004, output_price_per_1k: 0.015, cache_read_price_per_1k: 0.0004, cache_write_price_per_1k: 0.005 }],
 	},
 	"us.openai.gpt-6-luna": {
 		context_window: 1_050_000,
 		input_price_per_1k: 0.00011, // verify pricing
 		output_price_per_1k: 0.00055, // verify pricing
+		cache_read_price_per_1k: 0.000011,
+		cache_write_price_per_1k: 0.0001375,
+		price_tiers: [{ above_input_tokens: 272_000, input_price_per_1k: 0.00022, output_price_per_1k: 0.000825, cache_read_price_per_1k: 0.000022, cache_write_price_per_1k: 0.000275 }],
 	},
 	"global.openai.gpt-6-luna": {
 		context_window: 1_050_000,
 		input_price_per_1k: 0.0001, // verify pricing
 		output_price_per_1k: 0.0005, // verify pricing
+		cache_read_price_per_1k: 0.00001,
+		cache_write_price_per_1k: 0.000125,
+		price_tiers: [{ above_input_tokens: 272_000, input_price_per_1k: 0.0002, output_price_per_1k: 0.00075, cache_read_price_per_1k: 0.00002, cache_write_price_per_1k: 0.00025 }],
 	},
 	"us.openai.gpt-6.1-sol": {
 		context_window: 1_000_000,
 		input_price_per_1k: 0.0022, // verify pricing
 		output_price_per_1k: 0.011, // verify pricing
+		cache_read_price_per_1k: 0.00011,
+		cache_write_price_per_1k: 0.00275,
+		price_tiers: [{ above_input_tokens: 272_000, input_price_per_1k: 0.0044, output_price_per_1k: 0.0165, cache_read_price_per_1k: 0.00022, cache_write_price_per_1k: 0.0055 }],
 	},
 	"global.openai.gpt-6.1-sol": {
 		context_window: 1_000_000,
 		input_price_per_1k: 0.002, // verify pricing
-		output_price_per_1k: 0.010, // verify pricing
+		output_price_per_1k: 0.01, // verify pricing
+		cache_read_price_per_1k: 0.0001,
+		cache_write_price_per_1k: 0.0025,
+		price_tiers: [{ above_input_tokens: 272_000, input_price_per_1k: 0.004, output_price_per_1k: 0.015, cache_read_price_per_1k: 0.0002, cache_write_price_per_1k: 0.005 }],
 	},
-	// GPT-6.1 Terra / GPT-6.2 Astra / GPT-6.2 Sol — 1.05M context; ≤272K-input
-	// Standard rates from the AWS model cards (2026-11). Prompts over 272K bill
-	// at the long-context tier (2× input), which a flat rate can't express.
+	// GPT-6.1 Terra / GPT-6.2 Astra / GPT-6.2 Sol — 1.05M context; Standard
+	// rates from the AWS model cards (2026-11).
 	"us.openai.gpt-6.1-terra": {
 		context_window: 1_050_000,
 		input_price_per_1k: 0.0011, // verify pricing
 		output_price_per_1k: 0.0055, // verify pricing
+		cache_read_price_per_1k: 0.000055,
+		cache_write_price_per_1k: 0.001375,
+		price_tiers: [{ above_input_tokens: 272_000, input_price_per_1k: 0.0022, output_price_per_1k: 0.00825, cache_read_price_per_1k: 0.00011, cache_write_price_per_1k: 0.00275 }],
 	},
 	"global.openai.gpt-6.1-terra": {
 		context_window: 1_050_000,
 		input_price_per_1k: 0.001, // verify pricing
 		output_price_per_1k: 0.005, // verify pricing
+		cache_read_price_per_1k: 0.00005,
+		cache_write_price_per_1k: 0.00125,
+		price_tiers: [{ above_input_tokens: 272_000, input_price_per_1k: 0.002, output_price_per_1k: 0.0075, cache_read_price_per_1k: 0.0001, cache_write_price_per_1k: 0.0025 }],
 	},
 	"us.openai.gpt-6.2-astra": {
 		context_window: 1_050_000,
 		input_price_per_1k: 0.0088, // verify pricing
 		output_price_per_1k: 0.044, // verify pricing
+		cache_read_price_per_1k: 0.00044,
+		cache_write_price_per_1k: 0.011,
+		price_tiers: [{ above_input_tokens: 272_000, input_price_per_1k: 0.0176, output_price_per_1k: 0.066, cache_read_price_per_1k: 0.00088, cache_write_price_per_1k: 0.022 }],
 	},
 	"global.openai.gpt-6.2-astra": {
 		context_window: 1_050_000,
 		input_price_per_1k: 0.008, // verify pricing
-		output_price_per_1k: 0.040, // verify pricing
+		output_price_per_1k: 0.04, // verify pricing
+		cache_read_price_per_1k: 0.0004,
+		cache_write_price_per_1k: 0.01,
+		price_tiers: [{ above_input_tokens: 272_000, input_price_per_1k: 0.016, output_price_per_1k: 0.06, cache_read_price_per_1k: 0.0008, cache_write_price_per_1k: 0.02 }],
 	},
 	"us.openai.gpt-6.2-sol": {
 		context_window: 1_050_000,
 		input_price_per_1k: 0.0022, // verify pricing
 		output_price_per_1k: 0.011, // verify pricing
+		cache_read_price_per_1k: 0.00011,
+		cache_write_price_per_1k: 0.00275,
+		price_tiers: [{ above_input_tokens: 272_000, input_price_per_1k: 0.0044, output_price_per_1k: 0.0165, cache_read_price_per_1k: 0.00022, cache_write_price_per_1k: 0.0055 }],
 	},
 	"global.openai.gpt-6.2-sol": {
 		context_window: 1_050_000,
 		input_price_per_1k: 0.002, // verify pricing
-		output_price_per_1k: 0.010, // verify pricing
+		output_price_per_1k: 0.01, // verify pricing
+		cache_read_price_per_1k: 0.0001,
+		cache_write_price_per_1k: 0.0025,
+		price_tiers: [{ above_input_tokens: 272_000, input_price_per_1k: 0.004, output_price_per_1k: 0.015, cache_read_price_per_1k: 0.0002, cache_write_price_per_1k: 0.005 }],
 	},
 
 	// -----------------------------------------------------------------------
 	// AWS Bedrock — xAI inference profiles
 	// -----------------------------------------------------------------------
 	// Grok 4.6 / 4.7 — 500K context; rates from the AWS model cards (2026-10).
+	// Cache reads are 0.25× input; the cards publish no cache-write rate.
 	"us.xai.grok-4.6": {
 		context_window: 500_000,
 		input_price_per_1k: 0.0022, // verify pricing
 		output_price_per_1k: 0.0066, // verify pricing
+		cache_read_price_per_1k: 0.00055,
 	},
 	"global.xai.grok-4.6": {
 		context_window: 500_000,
 		input_price_per_1k: 0.002, // verify pricing
 		output_price_per_1k: 0.006, // verify pricing
+		cache_read_price_per_1k: 0.0005,
 	},
 	"us.xai.grok-4.7": {
 		context_window: 500_000,
 		input_price_per_1k: 0.0022, // verify pricing
 		output_price_per_1k: 0.0066, // verify pricing
+		cache_read_price_per_1k: 0.00055,
 	},
 	"global.xai.grok-4.7": {
 		context_window: 500_000,
 		input_price_per_1k: 0.002, // verify pricing
 		output_price_per_1k: 0.006, // verify pricing
+		cache_read_price_per_1k: 0.0005,
 	},
 
 	// -----------------------------------------------------------------------
@@ -1244,11 +1301,15 @@ const MODEL_METADATA: Record<string, ModelMetadataEntry> = {
 		context_window: 1_000_000,
 		input_price_per_1k: 0.0033, // verify pricing
 		output_price_per_1k: 0.0165, // verify pricing
+		cache_read_price_per_1k: 0.00033,
+		cache_write_price_per_1k: 0.004125,
 	},
 	"global.moonshotai.kimi-k3": {
 		context_window: 1_000_000,
 		input_price_per_1k: 0.003, // verify pricing
 		output_price_per_1k: 0.015, // verify pricing
+		cache_read_price_per_1k: 0.0003,
+		cache_write_price_per_1k: 0.00375,
 	},
 	// Kimi K3.1 Pro - Highspeed — 1M context; Standard-tier rates from the AWS
 	// model card (2026-11). Same Converse caveat as K3 (strip prior-turn
@@ -1257,11 +1318,15 @@ const MODEL_METADATA: Record<string, ModelMetadataEntry> = {
 		context_window: 1_000_000,
 		input_price_per_1k: 0.0044, // verify pricing
 		output_price_per_1k: 0.022, // verify pricing
+		cache_read_price_per_1k: 0.00022,
+		cache_write_price_per_1k: 0.0055,
 	},
 	"global.moonshotai.kimi-k3.1": {
 		context_window: 1_000_000,
 		input_price_per_1k: 0.004, // verify pricing
 		output_price_per_1k: 0.020, // verify pricing
+		cache_read_price_per_1k: 0.0002,
+		cache_write_price_per_1k: 0.005,
 	},
 
 	// -----------------------------------------------------------------------
@@ -1287,6 +1352,27 @@ const MODEL_METADATA: Record<string, ModelMetadataEntry> = {
  * @param modelId - The model identifier as used in API calls
  * @returns ModelInfo-compatible metadata, or null if the model is unknown
  */
+/**
+ * The bundled pricing schedule for a model (base rates, cache rates and
+ * long-context tiers), or null when the model is unknown or unpriced.
+ */
+export function getBundledPricing(modelId: string): PricingSchedule | null {
+	const entry = MODEL_METADATA[modelId];
+	if (!entry || entry.input_price_per_1k == null || entry.output_price_per_1k == null) {
+		return null;
+	}
+	return {
+		base: {
+			input_price_per_1k: entry.input_price_per_1k,
+			output_price_per_1k: entry.output_price_per_1k,
+			cache_read_price_per_1k: entry.cache_read_price_per_1k,
+			cache_write_price_per_1k: entry.cache_write_price_per_1k,
+			cache_write_prices_by_ttl: entry.cache_write_prices_by_ttl,
+		},
+		tiers: entry.price_tiers,
+	};
+}
+
 export function getModelMetadata(modelId: string): ModelInfo | null {
 	const entry = MODEL_METADATA[modelId];
 	if (!entry) {

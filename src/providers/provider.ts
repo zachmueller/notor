@@ -10,6 +10,7 @@
 
 import type { ModelInfo } from "../types";
 import type { ContentBlock } from "../media/types";
+import type { CacheWrite } from "./token-usage";
 
 // ---------------------------------------------------------------------------
 // ChatMessage — message format for LLM API calls
@@ -103,8 +104,13 @@ export type StreamChunk =
 	| { type: "tool_call_end"; id: string }
 	| {
 			type: "message_end";
+			/** Total prompt tokens, INCLUDING cache reads and writes (see token-usage.ts). */
 			input_tokens: number;
 			output_tokens: number;
+			/** Prompt tokens served from the cache (a subset of input_tokens). */
+			cache_read_tokens?: number;
+			/** Prompt tokens written to the cache, by TTL (a subset of input_tokens). */
+			cache_writes?: CacheWrite[];
 			/**
 			 * Provider stop/finish reason, normalized to the raw provider string
 			 * (e.g. Anthropic "max_tokens"/"end_turn", OpenAI/local "length"/"stop",

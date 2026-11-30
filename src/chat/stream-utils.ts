@@ -11,6 +11,7 @@
 
 import type { ProviderErrorCode, ProviderErrorDetails, StreamChunk } from "../providers/provider";
 import { logger } from "../utils/logger";
+import type { CacheUsage } from "../providers/token-usage";
 
 const log = logger("stream-utils");
 
@@ -31,7 +32,7 @@ export type ParsedStreamEvent =
 	// nothing after this call in the stream is consumed.
 	| { type: "tool_call_blocked"; id: string; name: string }
 	| { type: "tool_call"; id: string; name: string; parameters: Record<string, unknown> }
-	| { type: "message_end"; inputTokens: number; outputTokens: number }
+	| { type: "message_end"; inputTokens: number; outputTokens: number; cache?: CacheUsage }
 	| { type: "error"; message: string; details?: ProviderErrorDetails; code?: ProviderErrorCode; retryable?: boolean }
 	| { type: "cancelled"; text: string };
 
@@ -350,6 +351,7 @@ export async function* parseStreamEvents(
 						type: "message_end",
 						inputTokens: chunk.input_tokens,
 						outputTokens: chunk.output_tokens,
+						...cacheUsageOf(chunk),
 					};
 					break;
 
@@ -396,4 +398,15 @@ export async function* parseStreamEvents(
 		}
 		throw e;
 	}
+}
+
+/**
+ * The `{ cache }` field for a parsed `message_end`, or `{}` when the provider
+ * reported no cache activity (keeps cache-free results shaped as before).
+ */
+export function cacheUsageOf(chunk: { cache_read_tokens?: number; cache_writes?: CacheUsage["cache_writes"] }): { cache?: CacheUsage } {
+	const cache: CacheUsage = {};
+	if (chunk.cache_read_tokens) cache.cache_read_tokens = chunk.cache_read_tokens;
+	if (chunk.cache_writes?.length) cache.cache_writes = chunk.cache_writes;
+	return Object.keys(cache).length > 0 ? { cache } : {};
 }

@@ -67,6 +67,7 @@ import {
 } from "@aws-sdk/client-bedrock";
 import { fromIni } from "@aws-sdk/credential-providers";
 import { sanitizeToolCallId } from "./tool-call-id";
+import { fromBedrockUsage } from "./token-usage";
 
 const log = logger("BedrockProvider");
 
@@ -791,14 +792,15 @@ export class BedrockProvider implements LLMProvider {
 				hasUsage: !!usage,
 				inputTokens: usage?.inputTokens,
 				outputTokens: usage?.outputTokens,
+				cacheReadInputTokens: usage?.cacheReadInputTokens,
+				cacheWriteInputTokens: usage?.cacheWriteInputTokens,
 				totalTokens: usage?.totalTokens,
 				stopReason: streamState.stopReason,
 			});
 			if (usage) {
 				yield {
 					type: "message_end",
-					input_tokens: usage.inputTokens ?? 0,
-					output_tokens: usage.outputTokens ?? 0,
+					...fromBedrockUsage(usage),
 					stop_reason: streamState.stopReason,
 				};
 			}

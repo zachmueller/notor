@@ -34,6 +34,8 @@ export interface OpenAIStreamChoice {
 export interface OpenAIUsage {
 	prompt_tokens?: number;
 	completion_tokens?: number;
+	/** `cached_tokens` is the cache-read subset of prompt_tokens. */
+	prompt_tokens_details?: { cached_tokens?: number | null } | null;
 }
 
 /** A single Server-Sent-Events chunk from a streaming chat completion. */
