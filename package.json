@@ -84,6 +84,7 @@
 		"immediate": "3.0.6",
 		"setimmediate": "1.0.5",
 		"lie": "3.3.0",
+		"bluebird": "3.4.7",
 		"exceljs": {
 			"unzipper": "0.12.5",
 			"uuid": "11.1.1"
