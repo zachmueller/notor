@@ -103,9 +103,13 @@ function buildNfcToOrigMap(original: string, nfc: string): number[] {
 		const origUtf16Pos = oi < origUtf16Offsets.length ? origUtf16Offsets[oi]! : origUtf16Offsets[origUtf16Offsets.length - 1]!;
 
 		// Map this NFC UTF-16 range to the current original UTF-16 position
+		// When the code point passed through NFC unchanged (e.g. an emoji), map
+		// each UTF-16 unit to its own original offset so a span ending on it
+		// covers the whole surrogate pair. Composed code points map to their base.
 		const nfcCp = nfcCPs[ni]!;
+		const origCp = oi < origCPs.length ? origCPs[oi] : "";
 		for (let k = 0; k < nfcCp.length; k++) {
-			map[nfcUtf16Pos + k] = origUtf16Pos;
+			map[nfcUtf16Pos + k] = origUtf16Pos + (origCp === nfcCp ? k : 0);
 		}
 
 		// Advance: figure out how many original codepoints this NFC codepoint consumed.
@@ -151,7 +155,9 @@ export function normalizedIndexOf(haystack: string, needle: string): NormalizedM
 	const h = normalizeForMatch(haystack);
 	const n = normalizeForMatch(needle);
 
-	if (n.normalized.length === 0) return { index: 0, length: 0 };
+	// A non-empty needle that normalizes to nothing (e.g. only zero-width
+	// spaces) has nothing to anchor on — report no match, not a match at 0.
+	if (n.normalized.length === 0) return null;
 
 	const matchStart = h.normalized.indexOf(n.normalized);
 	if (matchStart === -1) return null;
@@ -309,7 +315,10 @@ function lineBasedCandidates(
 		const normStart = hLineStart[i]!;
 		// End at the last content character of the last matched line (exclude its
 		// trailing newline) so `replace` text governs the trailing newline.
-		const normLastInclusive = hLineStart[lastLineIdx]! + hLines[lastLineIdx]!.length - 1;
+		// A trailing "\r" (CRLF note) belongs to the line ending, so exclude it too.
+		const lastLine = hLines[lastLineIdx]!;
+		const lastLineLen = lastLine.endsWith("\r") ? lastLine.length - 1 : lastLine.length;
+		const normLastInclusive = hLineStart[lastLineIdx]! + lastLineLen - 1;
 		const m = mapNormSpanToOrig(h.posMap, normStart, normLastInclusive);
 		if (m) candidates.push(m);
 	}
@@ -327,7 +336,10 @@ export function resilientIndexOf(haystack: string, needle: string): ResilientRes
 	const h = normalizeForMatch(haystack);
 	const n = normalizeForMatch(needle);
 
-	if (n.normalized.length === 0) return { ok: true, match: { index: 0, length: 0 } };
+	// A non-empty needle that normalizes to nothing (e.g. only zero-width
+	// spaces) has nothing to anchor on — treat it as not found rather than a
+	// zero-length match at 0, which would insert the replacement at the top.
+	if (n.normalized.length === 0) return { ok: false, reason: "not_found" };
 
 	// Tier 1: exact (normalized).
 	const t1 = finalizeCandidates(exactNormalizedCandidates(h, n));

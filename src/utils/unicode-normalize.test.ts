@@ -159,6 +159,11 @@ describe("normalizedIndexOf", () => {
 		expect(match).toEqual({ index: 0, length: 0 });
 	});
 
+	it("returns null for a needle that normalizes to nothing (regression)", () => {
+		expect(normalizedIndexOf("hello", "\u200B")).toBeNull();
+		expect(normalizedIndexOf("hello", "\uFEFF\u200B")).toBeNull();
+	});
+
 	it("sequential multi-block application works correctly", () => {
 		let content = "First — Second — Third";
 
@@ -206,6 +211,19 @@ describe("resilientIndexOf", () => {
 			expect(resilientIndexOf("hello", "")).toEqual({ ok: true, match: { index: 0, length: 0 } });
 		});
 
+		it("a needle that normalizes to nothing is not_found, not a match at 0 (regression)", () => {
+			expect(resilientIndexOf("hello", "\u200B")).toEqual({ ok: false, reason: "not_found" });
+			expect(resilientIndexOf("hello", "\uFEFF")).toEqual({ ok: false, reason: "not_found" });
+		});
+
+		it("keeps an astral character's surrogate pair whole when NFC changes length (regression)", () => {
+			const haystack = "cafe\u0301 📅 done"; // decomposed é
+			const m = expectMatch(resilientIndexOf(haystack, "café 📅"));
+			expect(haystack.slice(m.index, m.index + m.length)).toBe("cafe\u0301 📅");
+			const out = haystack.slice(0, m.index) + "tea 🍵" + haystack.slice(m.index + m.length);
+			expect(out).toBe("tea 🍵 done");
+		});
+
 		it("splice round-trips on an exact match", () => {
 			const haystack = "before — after";
 			const m = expectMatch(resilientIndexOf(haystack, " - "));
@@ -243,6 +261,14 @@ describe("resilientIndexOf", () => {
 			const m = expectMatch(resilientIndexOf(haystack, search));
 			const out = haystack.slice(0, m.index) + "ONE\nTWO\nTHREE" + haystack.slice(m.index + m.length);
 			expect(out).toBe("head\nONE\nTWO\nTHREE\ntail\n");
+		});
+
+		it("excludes the last matched line's \\r in a CRLF note (regression)", () => {
+			const haystack = "one\r\n  two  \r\nthree\r\n";
+			const m = expectMatch(resilientIndexOf(haystack, "two\nthree"));
+			expect(haystack.slice(m.index, m.index + m.length)).toBe("  two  \r\nthree");
+			const out = haystack.slice(0, m.index) + "TWO\r\nTHREE" + haystack.slice(m.index + m.length);
+			expect(out).toBe("one\r\nTWO\r\nTHREE\r\n");
 		});
 
 		it("tolerates a trailing newline on the search block", () => {
