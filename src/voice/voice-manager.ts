@@ -56,7 +56,7 @@ export class VoiceManager {
 	private commandHandler: VoiceCommandHandler | null = null;
 	private disposed = false;
 	private readonly earcons = new EarconPlayer();
-	private wakeConfigTimer: ReturnType<typeof setTimeout> | null = null;
+	private wakeConfigTimer: number | null = null;
 
 	constructor(private readonly plugin: NotorPlugin) {
 		this.commandHandler = (ctx) => this.dispatchVoiceCommand(ctx);
@@ -270,8 +270,8 @@ export class VoiceManager {
 	 * settle, the running detector restarts with the new keywords and tuning.
 	 */
 	applyWakeConfigChange(): void {
-		if (this.wakeConfigTimer !== null) clearTimeout(this.wakeConfigTimer);
-		this.wakeConfigTimer = setTimeout(() => {
+		if (this.wakeConfigTimer !== null) window.clearTimeout(this.wakeConfigTimer);
+		this.wakeConfigTimer = window.setTimeout(() => {
 			this.wakeConfigTimer = null;
 			for (const controller of [...this.controllers.values()]) {
 				void controller.restartWakeWord();
@@ -281,7 +281,7 @@ export class VoiceManager {
 
 	async dispose(): Promise<void> {
 		this.disposed = true;
-		if (this.wakeConfigTimer !== null) clearTimeout(this.wakeConfigTimer);
+		if (this.wakeConfigTimer !== null) window.clearTimeout(this.wakeConfigTimer);
 		await this.stopAll("Plugin unloading.");
 		this.earcons.dispose();
 		this.listeners.clear();

@@ -251,7 +251,7 @@ export function registerCommands(plugin: NotorPlugin): void {
 		id: "import-conversation",
 		name: "Import conversation from HTML",
 		callback: () => {
-			const input = document.createElement("input");
+			const input = createEl("input");
 			input.type = "file";
 			input.accept = ".html";
 			input.addClass("notor-hidden");

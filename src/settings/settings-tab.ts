@@ -121,7 +121,7 @@ export class NotorSettingTab extends PluginSettingTab {
 
 				const cleanup = () => el.classList.remove(cls);
 				el.addEventListener("animationend", cleanup, { once: true });
-				setTimeout(cleanup, 2000);
+				window.setTimeout(cleanup, 2000);
 			},
 			{ threshold: 0.1 },
 		);

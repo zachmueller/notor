@@ -196,7 +196,7 @@ export function renderWriteNoteDiffPreview(
 			});
 
 			// Defer scroll until buttons are painted so callers can snap to bottom.
-			requestAnimationFrame(() => {
+			window.requestAnimationFrame(() => {
 				onReady?.();
 			});
 
@@ -432,7 +432,7 @@ export function renderReplaceInNoteDiffPreview(
 		}
 
 		// Defer scroll until buttons are painted so callers can snap to bottom.
-		requestAnimationFrame(() => {
+		window.requestAnimationFrame(() => {
 			onReady?.();
 		});
 

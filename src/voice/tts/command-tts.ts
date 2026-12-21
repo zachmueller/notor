@@ -126,7 +126,7 @@ export class CommandTts implements TtsBackend {
 		} catch {
 			// already gone
 		}
-		const timer = setTimeout(() => {
+		const timer = window.setTimeout(() => {
 			if (child.exitCode === null && !child.killed) {
 				try {
 					child.kill("SIGKILL");
@@ -135,7 +135,7 @@ export class CommandTts implements TtsBackend {
 				}
 			}
 		}, SIGKILL_GRACE_MS);
-		child.once("exit", () => clearTimeout(timer));
+		child.once("exit", () => window.clearTimeout(timer));
 	}
 
 	dispose(): void {

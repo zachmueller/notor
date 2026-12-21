@@ -98,7 +98,7 @@ export class SherpaKwsBackend implements WakeWordDetector {
 	private sampleRate = 16_000;
 	private starting: Promise<void> | null = null;
 	private restartAttempts = 0;
-	private restartTimer: ReturnType<typeof setTimeout> | null = null;
+	private restartTimer: number | null = null;
 	private disposed = false;
 	/** Every sample handed to `push`, written or not. */
 	private pushedSamples = 0;
@@ -285,7 +285,7 @@ export class SherpaKwsBackend implements WakeWordDetector {
 			const settle = (error?: KwsStartError) => {
 				if (settled) return;
 				settled = true;
-				clearTimeout(timer);
+				window.clearTimeout(timer);
 				if (error) {
 					this.killChild();
 					if (this.child === child) this.child = null;
@@ -300,7 +300,7 @@ export class SherpaKwsBackend implements WakeWordDetector {
 					resolve();
 				}
 			};
-			const timer = setTimeout(() => {
+			const timer = window.setTimeout(() => {
 				settle(new KwsStartError({
 					code: "kws_failed",
 					message: `The wake-word detector did not start within ${Math.round(this.readyTimeoutMs / 1000)} seconds.`,
@@ -410,7 +410,7 @@ export class SherpaKwsBackend implements WakeWordDetector {
 		}
 		this.restartAttempts++;
 		this.setStatus("starting", `Restarting wake-word detection (attempt ${this.restartAttempts})…`);
-		this.restartTimer = setTimeout(() => {
+		this.restartTimer = window.setTimeout(() => {
 			this.restartTimer = null;
 			if (this.disposed) return;
 			this.starting = this.launch()
@@ -423,7 +423,7 @@ export class SherpaKwsBackend implements WakeWordDetector {
 
 	private clearRestartTimer(): void {
 		if (this.restartTimer) {
-			clearTimeout(this.restartTimer);
+			window.clearTimeout(this.restartTimer);
 			this.restartTimer = null;
 		}
 	}
@@ -437,7 +437,7 @@ export class SherpaKwsBackend implements WakeWordDetector {
 		} catch {
 			// already gone
 		}
-		const timer = setTimeout(() => {
+		const timer = window.setTimeout(() => {
 			if (child.exitCode === null && !child.killed) {
 				try {
 					child.kill("SIGKILL");
@@ -446,6 +446,6 @@ export class SherpaKwsBackend implements WakeWordDetector {
 				}
 			}
 		}, SIGKILL_GRACE_MS);
-		child.once("exit", () => clearTimeout(timer));
+		child.once("exit", () => window.clearTimeout(timer));
 	}
 }

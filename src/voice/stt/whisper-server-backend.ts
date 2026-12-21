@@ -105,7 +105,7 @@ export class WhisperServerBackend implements SttBackend {
 	private port: number;
 	private starting: Promise<void> | null = null;
 	private restartAttempts = 0;
-	private restartTimer: ReturnType<typeof setTimeout> | null = null;
+	private restartTimer: number | null = null;
 	private disposed = false;
 	private readonly listeners = new Set<(status: SttStatus, detail?: string) => void>();
 
@@ -126,7 +126,7 @@ export class WhisperServerBackend implements SttBackend {
 		this.fileExists = deps.fileExists ?? existsSync;
 		this.resolveExe = deps.resolveExe ?? ((p) => resolveExecutable(p));
 		this.loginPath = deps.loginPath ?? resolveLoginShellPath;
-		this.sleep = deps.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
+		this.sleep = deps.sleep ?? ((ms) => new Promise((r) => window.setTimeout(r, ms)));
 		this.isMacOS = deps.isMacOS ?? process.platform === "darwin";
 		this.readyTimeoutMs = deps.readyTimeoutMs ?? 60_000;
 		this.probeIntervalMs = deps.probeIntervalMs ?? 250;
@@ -234,7 +234,7 @@ export class WhisperServerBackend implements SttBackend {
 	async dispose(): Promise<void> {
 		this.disposed = true;
 		if (this.restartTimer) {
-			clearTimeout(this.restartTimer);
+			window.clearTimeout(this.restartTimer);
 			this.restartTimer = null;
 		}
 		this.killChild();
@@ -367,7 +367,7 @@ export class WhisperServerBackend implements SttBackend {
 		}
 		this.restartAttempts++;
 		this.setStatus("starting", `Restarting speech recognition (attempt ${this.restartAttempts})…`);
-		this.restartTimer = setTimeout(() => {
+		this.restartTimer = window.setTimeout(() => {
 			this.restartTimer = null;
 			if (this.disposed) return;
 			this.starting = this.launch(0)
@@ -388,7 +388,7 @@ export class WhisperServerBackend implements SttBackend {
 		} catch {
 			// already gone
 		}
-		const timer = setTimeout(() => {
+		const timer = window.setTimeout(() => {
 			if (child.exitCode === null && !child.killed) {
 				try {
 					child.kill("SIGKILL");
@@ -397,6 +397,6 @@ export class WhisperServerBackend implements SttBackend {
 				}
 			}
 		}, SIGKILL_GRACE_MS);
-		child.once("exit", () => clearTimeout(timer));
+		child.once("exit", () => window.clearTimeout(timer));
 	}
 }

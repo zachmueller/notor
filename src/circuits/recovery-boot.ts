@@ -232,7 +232,7 @@ function offerResumeNotice(
 	sessionManager: CircuitSessionManager,
 	requestUserInput?: RequestUserInput,
 ): void {
-	const fragment = document.createDocumentFragment();
+	const fragment = createFragment();
 	const wrapper = fragment.createDiv({ cls: "notor-orchestration-resume-notice" });
 	wrapper.createDiv({
 		text: `Circuit '${flow.name}' was interrupted (${recovered.action.kind}). Resume it?`,

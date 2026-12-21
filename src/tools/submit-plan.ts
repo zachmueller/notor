@@ -156,7 +156,7 @@ export class SubmitPlanTool implements Tool {
 			: 0;
 		let timedOut = false;
 		const timer = timeoutMs > 0
-			? setTimeout(() => {
+			? window.setTimeout(() => {
 				timedOut = true;
 				child.abort();
 			}, timeoutMs)
@@ -171,7 +171,7 @@ export class SubmitPlanTool implements Tool {
 		} catch {
 			return timedOut ? "timed-out" : "cancelled";
 		} finally {
-			if (timer) clearTimeout(timer);
+			if (timer) window.clearTimeout(timer);
 			parentSignal?.removeEventListener("abort", onParentAbort);
 		}
 	}

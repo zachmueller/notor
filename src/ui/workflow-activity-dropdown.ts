@@ -188,7 +188,7 @@ export class WorkflowActivityDropdown {
 		};
 
 		// Use setTimeout to avoid the opening click from immediately closing
-		setTimeout(() => {
+		window.setTimeout(() => {
 			activeDocument.addEventListener("click", this.outsideClickHandler!);
 			activeDocument.addEventListener("keydown", this.escapeHandler!);
 		}, 0);

@@ -94,7 +94,7 @@ export function renderPersonasSection(
 					await ctx.app.vault.create(filePath, buildSkeletonContent(promptMode));
 					new Notice(`Persona "${name}" created.`);
 					// Allow metadata cache to index the new file before re-discovery
-					setTimeout(() => ctx.redisplay(), 250);
+					window.setTimeout(() => ctx.redisplay(), 250);
 				} catch (e) {
 					const msg = e instanceof Error ? e.message : String(e);
 					log.error("Failed to create persona", { name, error: msg });

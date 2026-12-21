@@ -185,14 +185,14 @@ export async function runHeadersHelper(
 		let stdoutBytes = 0;
 		let stderr = "";
 		let failure: HeadersHelperError | null = null;
-		let graceTimer: ReturnType<typeof setTimeout> | null = null;
+		let graceTimer: number | null = null;
 
 		const kill = () => {
 			child.kill("SIGTERM");
-			graceTimer = setTimeout(() => child.kill("SIGKILL"), KILL_GRACE_MS);
+			graceTimer = window.setTimeout(() => child.kill("SIGKILL"), KILL_GRACE_MS);
 		};
 
-		const timer = setTimeout(() => {
+		const timer = window.setTimeout(() => {
 			failure = new HeadersHelperError(`headersHelper timed out after ${Math.round(timeoutMs / 1000)}s.`);
 			kill();
 		}, timeoutMs);
@@ -213,14 +213,14 @@ export async function runHeadersHelper(
 		});
 
 		child.on("error", (e) => {
-			clearTimeout(timer);
-			if (graceTimer) clearTimeout(graceTimer);
+			window.clearTimeout(timer);
+			if (graceTimer) window.clearTimeout(graceTimer);
 			reject(new HeadersHelperError(`headersHelper could not be started: ${e.message}`));
 		});
 
 		child.on("close", (code, signal) => {
-			clearTimeout(timer);
-			if (graceTimer) clearTimeout(graceTimer);
+			window.clearTimeout(timer);
+			if (graceTimer) window.clearTimeout(graceTimer);
 			if (failure) {
 				reject(failure);
 				return;

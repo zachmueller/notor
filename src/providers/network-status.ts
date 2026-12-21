@@ -57,11 +57,11 @@ export function waitForOnline(
 		cleanups.push(monitor.subscribe((online) => {
 			if (online) finish("online");
 		}));
-		const timeout = setTimeout(() => finish("timeout"), opts.maxMs);
-		cleanups.push(() => clearTimeout(timeout));
+		const timeout = window.setTimeout(() => finish("timeout"), opts.maxMs);
+		cleanups.push(() => window.clearTimeout(timeout));
 		if (opts.onTick) {
-			const tick = setInterval(() => opts.onTick?.(Date.now() - started), opts.tickMs ?? 1000);
-			cleanups.push(() => clearInterval(tick));
+			const tick = window.setInterval(() => opts.onTick?.(Date.now() - started), opts.tickMs ?? 1000);
+			cleanups.push(() => window.clearInterval(tick));
 		}
 		if (opts.signal) {
 			const onAbort = () => finish("aborted");

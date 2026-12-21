@@ -71,7 +71,7 @@ export async function processImage(
 	}
 
 	// Draw to canvas at target dimensions
-	const canvas = document.createElement("canvas");
+	const canvas = createEl("canvas");
 	canvas.width = targetW;
 	canvas.height = targetH;
 	const ctx = canvas.getContext("2d");

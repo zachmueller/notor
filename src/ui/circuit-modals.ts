@@ -117,7 +117,7 @@ class ObjectiveModal extends Modal {
 			.setCta()
 			.onClick(() => this.submit(input.value.trim()));
 
-		setTimeout(() => input.focus(), 10);
+		window.setTimeout(() => input.focus(), 10);
 	}
 
 	private submit(objective: string): void {
@@ -173,7 +173,7 @@ class UserInputModal extends Modal {
 			.setCta()
 			.onClick(() => this.submit(input.value.trim()));
 
-		setTimeout(() => input.focus(), 10);
+		window.setTimeout(() => input.focus(), 10);
 	}
 
 	onClose(): void {

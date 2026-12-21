@@ -13,5 +13,6 @@ export default defineConfig({
 		// build-tooling tests are plain ESM (.mjs) outside the TypeScript program;
 		// agent-skill helpers under .claude/skills/ likewise.
 		include: ["src/**/*.test.ts", "esbuild/**/*.test.mjs", ".claude/skills/**/*.test.ts"],
+		setupFiles: ["src/__mocks__/vitest-setup.ts"],
 	},
 });

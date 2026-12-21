@@ -44,7 +44,7 @@ export class SetupWizardModal extends Modal implements SetupWizardHost {
 		// populates asynchronously. Skip the refresh while the user is typing so
 		// focus and in-progress input aren't lost.
 		for (const delay of SECRET_CACHE_RERENDER_DELAYS) {
-			setTimeout(() => {
+			window.setTimeout(() => {
 				if (this.containerEl.isConnected && !this.hasFocusedInput()) this.rerender();
 			}, delay);
 		}
@@ -80,7 +80,7 @@ export class SetupWizardModal extends Modal implements SetupWizardHost {
 	openInSettings(groupTitle: string, subsection?: string): void {
 		// Closing redisplays the settings tab; scroll once the new DOM is in place.
 		this.close();
-		requestAnimationFrame(() => this.parentCtx.scrollToGroup?.(groupTitle, subsection));
+		window.requestAnimationFrame(() => this.parentCtx.scrollToGroup?.(groupTitle, subsection));
 	}
 
 	private renderFooter(containerEl: HTMLElement): void {

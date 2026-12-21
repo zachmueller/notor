@@ -170,7 +170,7 @@ export class MessageRenderer {
 	// Bridges the mid-stream placeholder to the post-stream finalize step.
 	private streamingToolCallElMap = new Map<string, HTMLElement>();
 	private renderedMessages = new Map<string, Message>();
-	private streamRenderTimer: ReturnType<typeof setTimeout> | null = null;
+	private streamRenderTimer: number | null = null;
 	private pendingStreamRender: { contentEl: HTMLElement; raw: string } | null = null;
 
 	constructor(public deps: MessageRendererDeps) {}
@@ -274,7 +274,7 @@ export class MessageRenderer {
 		this.pendingStreamRender = { contentEl, raw: updated };
 		if (!this.streamRenderTimer) {
 			this.renderStreamMarkdown(contentEl, updated);
-			this.streamRenderTimer = setTimeout(() => {
+			this.streamRenderTimer = window.setTimeout(() => {
 				this.streamRenderTimer = null;
 				if (this.pendingStreamRender) {
 					this.renderStreamMarkdown(this.pendingStreamRender.contentEl, this.pendingStreamRender.raw);
@@ -294,7 +294,7 @@ export class MessageRenderer {
 		if (!detailsEl) {
 			detailsEl = contentEl.createEl("details", { cls: "notor-thinking-block" });
 			detailsEl.createEl("summary", { text: "Thinking" });
-			detailsEl.createEl("div", { cls: "notor-thinking-content" });
+			detailsEl.createDiv({ cls: "notor-thinking-content" });
 			if (contentEl.firstChild && contentEl.firstChild !== detailsEl) {
 				contentEl.insertBefore(detailsEl, contentEl.firstChild);
 			}
@@ -373,7 +373,7 @@ export class MessageRenderer {
 
 	async finalizeAssistantMessage(contentEl: HTMLElement, message: Message): Promise<void> {
 		if (this.streamRenderTimer) {
-			clearTimeout(this.streamRenderTimer);
+			window.clearTimeout(this.streamRenderTimer);
 			this.streamRenderTimer = null;
 			this.pendingStreamRender = null;
 		}
@@ -388,7 +388,7 @@ export class MessageRenderer {
 			detailsEl.createEl("summary", {
 				text: thinkingSummaryText(message.thinking_duration_ms ?? null, message.thinking_tokens ?? 0, true),
 			});
-			const thinkingDiv = detailsEl.createEl("div", { cls: "notor-thinking-content" });
+			const thinkingDiv = detailsEl.createDiv({ cls: "notor-thinking-content" });
 			if (message.thinking) {
 				thinkingDiv.setAttribute("data-raw", message.thinking);
 				thinkingDiv.textContent = message.thinking;
@@ -964,7 +964,7 @@ export class MessageRenderer {
 	/** Clear any pending timers. Called from the view's teardown path. */
 	destroy(): void {
 		if (this.streamRenderTimer) {
-			clearTimeout(this.streamRenderTimer);
+			window.clearTimeout(this.streamRenderTimer);
 			this.streamRenderTimer = null;
 			this.pendingStreamRender = null;
 		}

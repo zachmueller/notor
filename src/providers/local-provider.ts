@@ -55,7 +55,7 @@ async function fetchWithTimeout(
 	try {
 		return await fetch(url, { ...init, signal: combinedSignal });
 	} finally {
-		clearTimeout(timer);
+		window.clearTimeout(timer);
 	}
 }
 

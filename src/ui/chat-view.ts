@@ -177,7 +177,7 @@ export class NotorChatView extends ItemView {
 	 *
 	 * @see specs/ZZ-misc/multi-conversation-robustness-redesign.md — Amendment R2-2
 	 */
-	_loadFallbackTimeout?: ReturnType<typeof setTimeout>;
+	_loadFallbackTimeout?: number;
 
 	/**
 	 * Unregister function for the orchestrator session-change listener.

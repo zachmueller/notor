@@ -80,7 +80,7 @@ export class DuckDuckGoProvider implements SearchProvider {
 		const warnings: string[] = [];
 
 		const timeoutPromise = new Promise<never>((_, reject) =>
-			setTimeout(
+			window.setTimeout(
 				() =>
 					reject(
 						new Error(

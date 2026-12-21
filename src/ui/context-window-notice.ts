@@ -29,7 +29,7 @@ export function showUnknownContextWindowNotice(plugin: NotorPlugin, modelId: str
 			}).setting;
 			appSetting?.open();
 			appSetting?.openTabById("notor");
-			setTimeout(() => {
+			window.setTimeout(() => {
 				plugin.scrollSettingsToGroup("Reference", MODEL_CONTEXT_LIMITS_SUBSECTION);
 			}, 100);
 		};

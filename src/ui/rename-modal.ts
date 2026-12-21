@@ -51,7 +51,7 @@ export class RenameModal extends Modal {
 			});
 
 		// Auto-focus the input
-		setTimeout(() => input.focus(), 10);
+		window.setTimeout(() => input.focus(), 10);
 	}
 
 	private submit(value: string): void {

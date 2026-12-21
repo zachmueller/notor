@@ -127,7 +127,7 @@ export class McpHub {
 	private vaultRootPath: string;
 
 	/** Per-server reconnect state (for HTTP transports). */
-	private reconnectTimers = new Map<string, ReturnType<typeof setTimeout>>();
+	private reconnectTimers = new Map<string, number>();
 	private reconnectAttempts = new Map<string, number>();
 
 	/** Per-server exit timestamps for stdio crash-loop detection. */
@@ -919,7 +919,7 @@ export class McpHub {
 	 */
 	private handleAuthFailure(serverName: string, transport: Transport | null, message: string): void {
 		// Deferred so the in-flight request can finish failing first.
-		setTimeout(() => {
+		window.setTimeout(() => {
 			const connection = this.connections.get(serverName);
 			if (!connection || connection.status !== "connected" || connection.transport !== transport) return;
 
@@ -1052,7 +1052,7 @@ export class McpHub {
 
 		log.debug("Scheduling reconnect", { serverName, attempt: attempts + 1, delayMs: delay });
 
-		const timer = setTimeout(() => {
+		const timer = window.setTimeout(() => {
 			void (async () => {
 				this.reconnectTimers.delete(serverName);
 
@@ -1123,7 +1123,7 @@ export class McpHub {
 
 		log.debug("Scheduling stdio reconnect", { serverName, attempt: attempts + 1, delayMs: delay });
 
-		const timer = setTimeout(() => {
+		const timer = window.setTimeout(() => {
 			void (async () => {
 				this.reconnectTimers.delete(serverName);
 
@@ -1162,7 +1162,7 @@ export class McpHub {
 	private cancelReconnect(serverName: string): void {
 		const timer = this.reconnectTimers.get(serverName);
 		if (timer) {
-			clearTimeout(timer);
+			window.clearTimeout(timer);
 			this.reconnectTimers.delete(serverName);
 		}
 		this.reconnectAttempts.delete(serverName);
@@ -1181,7 +1181,7 @@ export class McpHub {
 	 */
 	startSleepDetection(detector: SleepWakeDetector): void {
 		detector.onWake(() => {
-			setTimeout(() => this._reconnectAllAfterSleep(), SLEEP_RECONNECT_DELAY_MS);
+			window.setTimeout(() => this._reconnectAllAfterSleep(), SLEEP_RECONNECT_DELAY_MS);
 		});
 	}
 

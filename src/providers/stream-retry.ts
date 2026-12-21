@@ -158,10 +158,10 @@ function backoffSleep(
 			for (const cleanup of cleanups) cleanup();
 			resolve(outcome);
 		};
-		const timer = setTimeout(() => finish("elapsed"), ms);
-		cleanups.push(() => clearTimeout(timer));
-		const tick = setInterval(() => onTick(Math.max(0, deadline - Date.now())), STATUS_TICK_MS);
-		cleanups.push(() => clearInterval(tick));
+		const timer = window.setTimeout(() => finish("elapsed"), ms);
+		cleanups.push(() => window.clearTimeout(timer));
+		const tick = window.setInterval(() => onTick(Math.max(0, deadline - Date.now())), STATUS_TICK_MS);
+		cleanups.push(() => window.clearInterval(tick));
 		cleanups.push(network.subscribe((online) => finish(online ? "online" : "offline")));
 		if (signal) {
 			const onAbort = () => finish("aborted");
@@ -176,10 +176,10 @@ function settle(ms: number, signal: AbortSignal | undefined): Promise<boolean> {
 	if (signal?.aborted) return Promise.resolve(false);
 	return new Promise((resolve) => {
 		const onAbort = () => {
-			clearTimeout(timer);
+			window.clearTimeout(timer);
 			resolve(false);
 		};
-		const timer = setTimeout(() => {
+		const timer = window.setTimeout(() => {
 			signal?.removeEventListener("abort", onAbort);
 			resolve(true);
 		}, ms);

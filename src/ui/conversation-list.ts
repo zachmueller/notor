@@ -283,7 +283,7 @@ export class ConversationList {
 
 		headerTitleEl.addClass("notor-hidden");
 
-		const input = document.createElement("input");
+		const input = createEl("input");
 		input.type = "text";
 		input.value = currentTitle;
 		input.className = "notor-header-title-input";
@@ -438,7 +438,7 @@ export class ConversationList {
 	}
 
 	private openImportFilePicker(): void {
-		const input = document.createElement("input");
+		const input = createEl("input");
 		input.type = "file";
 		input.accept = ".html";
 		input.addClass("notor-hidden");

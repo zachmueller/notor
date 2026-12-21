@@ -144,7 +144,7 @@ export class SessionManager {
 		if (sessionPromises.length > 0) {
 			await Promise.race([
 				Promise.allSettled(sessionPromises),
-				new Promise<void>((resolve) => setTimeout(resolve, timeoutMs)),
+				new Promise<void>((resolve) => window.setTimeout(resolve, timeoutMs)),
 			]);
 		}
 
@@ -160,7 +160,7 @@ export class SessionManager {
 		try {
 			await Promise.race([
 				this.historyManager.flush(),
-				new Promise<void>((r) => setTimeout(r, Math.max(timeoutMs / 2, 500))),
+				new Promise<void>((r) => window.setTimeout(r, Math.max(timeoutMs / 2, 500))),
 			]);
 		} catch {
 			// Best-effort

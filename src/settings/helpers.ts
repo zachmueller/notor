@@ -117,7 +117,7 @@ export function createSettingsGroup(
 	const summary = details.createEl("summary", {
 		cls: "notor-settings-group-summary",
 	});
-	summary.createEl("span", { text: title });
+	summary.createSpan({ text: title });
 	if (onToggle) {
 		details.addEventListener("toggle", () => {
 			onToggle(title, details.open);

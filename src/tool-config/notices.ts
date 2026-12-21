@@ -95,7 +95,7 @@ export function showMcpMissingAnnotationsNotice(
 			}).setting;
 			appSetting?.open();
 			appSetting?.openTabById("notor");
-			setTimeout(() => {
+			window.setTimeout(() => {
 				(plugin as unknown as { _settingTab?: { scrollToGroup: (g: string, s?: string) => void } })
 					._settingTab?.scrollToGroup("Tools", `mcp-server:${serverName}`);
 			}, 100);

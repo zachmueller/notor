@@ -160,7 +160,7 @@ async function convertWebpToPng(buffer: Buffer): Promise<{ buffer: Buffer; width
 			throw new Error("WebP image has zero dimensions");
 		}
 
-		const canvas = document.createElement("canvas");
+		const canvas = createEl("canvas");
 		canvas.width = width;
 		canvas.height = height;
 		const ctx = canvas.getContext("2d");

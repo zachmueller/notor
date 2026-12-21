@@ -29,7 +29,7 @@ export class ToolSettingsModal extends Modal {
 		// Obsidian's SecretStorage populates its in-memory cache asynchronously from the OS
 		// Keychain. Schedule follow-up renders to catch the flush once it lands (~1-5s).
 		for (const delay of [100, 500, 1500]) {
-			setTimeout(() => {
+			window.setTimeout(() => {
 				if (this.containerEl.isConnected) this.renderContent();
 			}, delay);
 		}

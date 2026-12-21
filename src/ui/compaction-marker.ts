@@ -82,7 +82,7 @@ export function showCompactionMarker(
  * @returns The marker DOM element.
  */
 function createCompactionMarkerEl(timestamp: string, tokenCount: number): HTMLElement {
-	const marker = document.createElement("div");
+	const marker = createDiv();
 	marker.className = "notor-compaction-marker";
 
 	const label = marker.createSpan({

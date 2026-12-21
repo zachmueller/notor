@@ -134,7 +134,7 @@ export class TaskLaneQueue {
 		const remaining = waiter.delayMs - elapsed;
 
 		if (remaining > 0) {
-			setTimeout(() => {
+			window.setTimeout(() => {
 				lane.waitQueue.shift();
 				waiter.resolve();
 			}, remaining);

@@ -101,7 +101,7 @@ export function injectPopoverElements(
 		if (!parent) continue;
 
 		const text = node.textContent || "";
-		const fragment = document.createDocumentFragment();
+		const fragment = createFragment();
 		let lastEnd = 0;
 
 		for (const { index, start, end } of matches) {
@@ -127,7 +127,7 @@ export function injectPopoverElements(
 }
 
 function createPopoverSup(ref: PopoverRef, callbacks: PopoverCallbacks): HTMLElement {
-	const sup = document.createElement("sup");
+	const sup = createEl("sup");
 	sup.className = "notor-popover-ref";
 	sup.textContent = String(ref.index);
 	sup.dataset.refIndex = String(ref.index);
@@ -159,20 +159,20 @@ function createPopoverSup(ref: PopoverRef, callbacks: PopoverCallbacks): HTMLEle
 }
 
 function showPopoverTooltip(anchorEl: HTMLElement, ref: PopoverRef): HTMLElement {
-	const tooltip = document.createElement("div");
+	const tooltip = createDiv();
 	tooltip.className = "notor-popover-tooltip";
 
 	const displayTitle = ref.title
 		|| ref.note
 		|| (ref.href ? truncateUrl(ref.href) : "Reference");
 
-	const titleEl = document.createElement("div");
+	const titleEl = createDiv();
 	titleEl.className = "notor-popover-tooltip-title";
 	titleEl.textContent = displayTitle;
 	tooltip.appendChild(titleEl);
 
 	if (ref.annotation) {
-		const bodyEl = document.createElement("div");
+		const bodyEl = createDiv();
 		bodyEl.className = "notor-popover-tooltip-body";
 		bodyEl.textContent = ref.annotation;
 		tooltip.appendChild(bodyEl);

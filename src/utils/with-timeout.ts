@@ -31,13 +31,13 @@ export class ExtensionTimeoutError extends Error {
  * The timer is always cleared once the race settles.
  */
 export function withTimeout<T>(invoke: () => Promise<T>, ms: number): Promise<T> {
-	let timer: ReturnType<typeof setTimeout> | undefined;
+	let timer: number | undefined;
 	const timeout = new Promise<never>((_, reject) => {
-		timer = setTimeout(() => reject(new ExtensionTimeoutError(ms)), ms);
+		timer = window.setTimeout(() => reject(new ExtensionTimeoutError(ms)), ms);
 	});
 	// `Promise.resolve().then(invoke)` ensures a synchronous throw inside `invoke`
 	// surfaces as a rejected promise rather than escaping the race.
 	return Promise.race([Promise.resolve().then(invoke), timeout]).finally(() => {
-		if (timer !== undefined) clearTimeout(timer);
+		if (timer !== undefined) window.clearTimeout(timer);
 	});
 }

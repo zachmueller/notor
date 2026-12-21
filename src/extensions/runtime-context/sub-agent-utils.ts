@@ -154,7 +154,7 @@ export function buildSubAgentUtils(ctx: BuilderContext): Pick<ExtensionUtils, "r
 			const controller = new AbortController();
 
 			const timeoutMs = opts.timeout ?? 60000;
-			let timeoutHandle: ReturnType<typeof setTimeout> | null = null;
+			let timeoutHandle: number | null = null;
 
 			const runAndCleanup = async (): Promise<SubAgentResult> => {
 				const runner = new SubAgentRunner({
@@ -186,7 +186,7 @@ export function buildSubAgentUtils(ctx: BuilderContext): Pick<ExtensionUtils, "r
 				});
 
 				depth++;
-				timeoutHandle = setTimeout(() => {
+				timeoutHandle = window.setTimeout(() => {
 					rsaLog.warn("runSubAgent: timeout reached", { profile: opts.profileName, timeoutMs });
 					controller.abort();
 				}, timeoutMs);
@@ -196,7 +196,7 @@ export function buildSubAgentUtils(ctx: BuilderContext): Pick<ExtensionUtils, "r
 				} finally {
 					depth--;
 					if (timeoutHandle !== null) {
-						clearTimeout(timeoutHandle);
+						window.clearTimeout(timeoutHandle);
 						timeoutHandle = null;
 					}
 				}

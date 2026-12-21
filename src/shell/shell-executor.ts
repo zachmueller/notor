@@ -123,8 +123,8 @@ export async function executeShellCommand(
 
 		const buffer = new OutputBuffer(maxChars, incrementalSpiller);
 		let timedOut = false;
-		let killTimer: ReturnType<typeof setTimeout> | null = null;
-		let graceTimer: ReturnType<typeof setTimeout> | null = null;
+		let killTimer: number | null = null;
+		let graceTimer: number | null = null;
 
 		// Capture stdout and stderr into combined buffer
 		child.stdout?.on("data", (data: Buffer) => buffer.append(data));
@@ -132,7 +132,7 @@ export async function executeShellCommand(
 
 		// Timeout enforcement
 		if (timeoutMs > 0) {
-			killTimer = setTimeout(() => {
+			killTimer = window.setTimeout(() => {
 				timedOut = true;
 				log.warn("Shell command timed out, sending SIGTERM", {
 					command: command.substring(0, 100),
@@ -142,7 +142,7 @@ export async function executeShellCommand(
 				child.kill("SIGTERM");
 
 				// Grace period: SIGKILL after 3 seconds if still alive
-				graceTimer = setTimeout(() => {
+				graceTimer = window.setTimeout(() => {
 					if (!child.killed) {
 						log.warn("Shell process did not terminate, sending SIGKILL");
 						child.kill("SIGKILL");
@@ -207,8 +207,8 @@ export async function executeShellCommand(
 		});
 
 		function clearTimers(): void {
-			if (killTimer) clearTimeout(killTimer);
-			if (graceTimer) clearTimeout(graceTimer);
+			if (killTimer) window.clearTimeout(killTimer);
+			if (graceTimer) window.clearTimeout(graceTimer);
 		}
 	});
 }

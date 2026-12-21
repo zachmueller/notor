@@ -61,7 +61,7 @@ export class EarconPlayer {
 		const context = this.context;
 		this.context = null;
 		// Let a just-started disarm tone finish before closing.
-		if (context) setTimeout(() => void context.close().catch(() => undefined), 500);
+		if (context) window.setTimeout(() => void context.close().catch(() => undefined), 500);
 	}
 
 	private ensureContext(): AudioContext | null {

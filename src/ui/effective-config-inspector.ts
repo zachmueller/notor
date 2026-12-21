@@ -158,7 +158,7 @@ export class EffectiveConfigInspectorView extends ItemView {
 				cls: "notor-config-inspector-sources",
 			});
 			sourceInfo.createEl("strong", { text: "Sources: " });
-			sourceInfo.createEl("span", {
+			sourceInfo.createSpan({
 				text: parsed.map((c) => `${c.source}: ${c.sourceFile}`).join(", "),
 			});
 		}

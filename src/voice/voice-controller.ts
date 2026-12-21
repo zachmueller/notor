@@ -138,8 +138,8 @@ export interface VoiceControllerDeps {
 	resolvePlanReview?: (conversationId: string, decision: "approved" | "rejected") => boolean;
 	/** Delay before the detector returns to listening onset after Notor stops speaking. Default 300. */
 	postSpeechGuardMs?: number;
-	setTimeoutFn?: (handler: () => void, ms: number) => ReturnType<typeof setTimeout>;
-	clearTimeoutFn?: (id: ReturnType<typeof setTimeout>) => void;
+	setTimeoutFn?: (handler: () => void, ms: number) => number;
+	clearTimeoutFn?: (id: number) => void;
 	now?: () => number;
 }
 
@@ -170,12 +170,12 @@ export class VoiceController {
 	private toolCount = 0;
 	private lastProgressAt = 0;
 	private recognitionFailures = 0;
-	private guardTimer: ReturnType<typeof setTimeout> | null = null;
+	private guardTimer: number | null = null;
 
 	/** Addressed: the wake word was heard and its utterance has not ended yet. */
 	private addressed = false;
 	/** Fires when no speech starts after a bare wake word. */
-	private listenTimer: ReturnType<typeof setTimeout> | null = null;
+	private listenTimer: number | null = null;
 	/** Samples given to the wake detector so far (the clock `WakeHit.endSample` uses). */
 	private sampleCursor = 0;
 	private ring: Array<{ start: number; frame: Float32Array }> = [];
@@ -184,15 +184,15 @@ export class VoiceController {
 	/** Samples since the wake word was last heard (stop-on-silence). */
 	private idleSamples = 0;
 
-	private readonly setTimeoutFn: (handler: () => void, ms: number) => ReturnType<typeof setTimeout>;
-	private readonly clearTimeoutFn: (id: ReturnType<typeof setTimeout>) => void;
+	private readonly setTimeoutFn: (handler: () => void, ms: number) => number;
+	private readonly clearTimeoutFn: (id: number) => void;
 	private readonly now: () => number;
 
 	constructor(private readonly deps: VoiceControllerDeps) {
 		// Wrap the globals: in the renderer `window.setTimeout` must not be called
 		// with another `this` ("Illegal invocation").
-		this.setTimeoutFn = deps.setTimeoutFn ?? ((handler, ms) => setTimeout(handler, ms));
-		this.clearTimeoutFn = deps.clearTimeoutFn ?? ((id) => clearTimeout(id));
+		this.setTimeoutFn = deps.setTimeoutFn ?? ((handler, ms) => window.setTimeout(handler, ms));
+		this.clearTimeoutFn = deps.clearTimeoutFn ?? ((id) => window.clearTimeout(id));
 		this.now = deps.now ?? Date.now;
 		this.speech = new SpeechQueue(deps.tts, {
 			onStart: () => {
@@ -359,7 +359,7 @@ export class VoiceController {
 		this.speech.interrupt();
 		this.earcon("disarm");
 		if (opts.announce) {
-			let timer: ReturnType<typeof setTimeout> | null = null;
+			let timer: number | null = null;
 			try {
 				await Promise.race([
 					this.deps.tts.speak(opts.announcement ?? "Voice mode off."),

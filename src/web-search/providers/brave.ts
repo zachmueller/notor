@@ -28,7 +28,7 @@ export class BraveSearchProvider implements SearchProvider {
 		signal?: AbortSignal,
 	): Promise<SearchProviderResult> {
 		const timeoutPromise = new Promise<never>((_, reject) =>
-			setTimeout(
+			window.setTimeout(
 				() =>
 					reject(
 						new Error(

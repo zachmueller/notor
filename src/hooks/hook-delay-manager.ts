@@ -10,7 +10,7 @@
 
 export class HookDelayManager {
 	/** Map key: `${hookId}::${notePath}` → pending timeout handle */
-	private pending = new Map<string, ReturnType<typeof setTimeout>>();
+	private pending = new Map<string, number>();
 
 	/**
 	 * Schedule a hook execution with debounce.
@@ -27,10 +27,10 @@ export class HookDelayManager {
 
 		const existing = this.pending.get(key);
 		if (existing !== undefined) {
-			clearTimeout(existing);
+			window.clearTimeout(existing);
 		}
 
-		const handle = setTimeout(() => {
+		const handle = window.setTimeout(() => {
 			this.pending.delete(key);
 			void execute();
 		}, delayMs);
@@ -41,7 +41,7 @@ export class HookDelayManager {
 	/** Cancel all pending delays (plugin unload). */
 	destroy(): void {
 		for (const handle of this.pending.values()) {
-			clearTimeout(handle);
+			window.clearTimeout(handle);
 		}
 		this.pending.clear();
 	}

@@ -416,19 +416,19 @@ export default class NotorPlugin extends Plugin implements CircuitHost {
 	private _circuitDataRoot: { notorDir: string; name: CircuitDataRootName } | null = null;
 
 	/** Debounce timer for vault-triggered workflow rescans. */
-	private _workflowRescanTimer: ReturnType<typeof setTimeout> | null = null;
+	private _workflowRescanTimer: number | null = null;
 
 	/** Debounce timer for vault-triggered orchestration-flow rescans. */
-	private _flowRescanTimer: ReturnType<typeof setTimeout> | null = null;
+	private _flowRescanTimer: number | null = null;
 
 	/** Debounce timer for extension file change auto-reload (EXT-024). */
-	private _extensionChangeTimer: ReturnType<typeof setTimeout> | null = null;
+	private _extensionChangeTimer: number | null = null;
 
 	/** Reference to the most recent extension error Notice (for cleanup on unload). */
 	private _extensionStaleNotice: Notice | null = null;
 
 	/** Debounce timer for persona file change auto-reload. */
-	private _personaChangeTimer: ReturnType<typeof setTimeout> | null = null;
+	private _personaChangeTimer: number | null = null;
 
 	/** Reference to the most recent persona error Notice (for cleanup on unload). */
 	private _personaStaleNotice: Notice | null = null;
@@ -661,7 +661,7 @@ export default class NotorPlugin extends Plugin implements CircuitHost {
 			// (Amendment R2-2). setState() fires synchronously after the
 			// factory returns and will set isConversationLoaded = true;
 			// without this guard, every panel open fires a redundant load.
-			view._loadFallbackTimeout = setTimeout(() => {
+			view._loadFallbackTimeout = window.setTimeout(() => {
 				if (!view.isConversationLoaded) {
 					void this.loadConversation(view, orchestrator);
 				}
@@ -1092,7 +1092,7 @@ export default class NotorPlugin extends Plugin implements CircuitHost {
 
 		// EXT-024: Clear extension watcher timer and stale Notice
 		if (this._extensionChangeTimer !== null) {
-			clearTimeout(this._extensionChangeTimer);
+			window.clearTimeout(this._extensionChangeTimer);
 			this._extensionChangeTimer = null;
 		}
 		this._extensionStaleNotice?.hide();
@@ -1100,7 +1100,7 @@ export default class NotorPlugin extends Plugin implements CircuitHost {
 
 		// Clear persona watcher timer and stale Notice
 		if (this._personaChangeTimer !== null) {
-			clearTimeout(this._personaChangeTimer);
+			window.clearTimeout(this._personaChangeTimer);
 			this._personaChangeTimer = null;
 		}
 		this._personaStaleNotice?.hide();
@@ -2937,9 +2937,9 @@ export default class NotorPlugin extends Plugin implements CircuitHost {
 	 */
 	private scheduleFlowRescan(): void {
 		if (this._flowRescanTimer !== null) {
-			clearTimeout(this._flowRescanTimer);
+			window.clearTimeout(this._flowRescanTimer);
 		}
-		this._flowRescanTimer = setTimeout(() => {
+		this._flowRescanTimer = window.setTimeout(() => {
 			this._flowRescanTimer = null;
 			void this.rescanCircuits().catch((e) =>
 				log.warn("Vault-triggered flow rescan failed", { error: String(e) }),
@@ -2997,9 +2997,9 @@ export default class NotorPlugin extends Plugin implements CircuitHost {
 	 */
 	private scheduleWorkflowRescan(): void {
 		if (this._workflowRescanTimer !== null) {
-			clearTimeout(this._workflowRescanTimer);
+			window.clearTimeout(this._workflowRescanTimer);
 		}
-		this._workflowRescanTimer = setTimeout(() => {
+		this._workflowRescanTimer = window.setTimeout(() => {
 			this._workflowRescanTimer = null;
 			try {
 				this.rescanWorkflows();
@@ -3090,7 +3090,7 @@ export default class NotorPlugin extends Plugin implements CircuitHost {
 		// Cancel pending rescan — injection will trigger "changed" event
 		// which re-schedules the rescan with correct frontmatter in place.
 		if (this._workflowRescanTimer !== null) {
-			clearTimeout(this._workflowRescanTimer);
+			window.clearTimeout(this._workflowRescanTimer);
 			this._workflowRescanTimer = null;
 		}
 
@@ -3128,9 +3128,9 @@ export default class NotorPlugin extends Plugin implements CircuitHost {
 	 */
 	private scheduleExtensionAutoReload(): void {
 		if (this._extensionChangeTimer !== null) {
-			clearTimeout(this._extensionChangeTimer);
+			window.clearTimeout(this._extensionChangeTimer);
 		}
-		this._extensionChangeTimer = setTimeout(() => {
+		this._extensionChangeTimer = window.setTimeout(() => {
 			this._extensionChangeTimer = null;
 
 			this.getExtensionManager().reload(false).then((result) => {
@@ -3259,9 +3259,9 @@ export default class NotorPlugin extends Plugin implements CircuitHost {
 	 */
 	private schedulePersonaAutoReload(): void {
 		if (this._personaChangeTimer !== null) {
-			clearTimeout(this._personaChangeTimer);
+			window.clearTimeout(this._personaChangeTimer);
 		}
-		this._personaChangeTimer = setTimeout(() => {
+		this._personaChangeTimer = window.setTimeout(() => {
 			this._personaChangeTimer = null;
 
 			this.getPersonaManager().refreshActivePersona().then((result) => {
@@ -3511,7 +3511,7 @@ export default class NotorPlugin extends Plugin implements CircuitHost {
 		if (!(view instanceof NotorChatView)) return null;
 		// The view's initial load runs after setState returns (or on a timeout
 		// fallback); let it settle so it can't replace a conversation we start.
-		await new Promise((resolve) => setTimeout(resolve, 0));
+		await new Promise((resolve) => window.setTimeout(resolve, 0));
 		await view.conversationLoad?.catch(() => undefined);
 		return this.getOrchestratorForView(view);
 	}

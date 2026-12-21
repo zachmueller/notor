@@ -59,7 +59,7 @@ export function wireView(view: NotorChatView, orchestrator: ChatOrchestrator, pl
 
 	view.setOnCloseCleanup(async () => {
 		view._loadConversationAbort?.abort();
-		clearTimeout(view._loadFallbackTimeout);
+		window.clearTimeout(view._loadFallbackTimeout);
 		orchestrator.setView(undefined);
 		view._unregisterSessionsChanged?.();
 		view._unregisterPlanReview?.();
@@ -515,7 +515,7 @@ export function wireView(view: NotorChatView, orchestrator: ChatOrchestrator, pl
 		}).setting;
 		appSetting?.open();
 		appSetting?.openTabById("notor");
-		setTimeout(() => {
+		window.setTimeout(() => {
 			plugin.scrollSettingsToGroup(groupTitle, subsection);
 		}, 100);
 	});

@@ -1042,7 +1042,7 @@ export function openExternalFileDialog(
 		return;
 	}
 
-	const input = document.createElement("input");
+	const input = createEl("input");
 	input.type = "file";
 	input.multiple = true;
 	input.accept = "*";
@@ -1372,7 +1372,7 @@ export function createAttachmentButton(
 			}
 		};
 		// Defer so the current click doesn't immediately close the menu
-		setTimeout(() => {
+		window.setTimeout(() => {
 			if (outsideClickHandler) {
 				activeDocument.addEventListener("click", outsideClickHandler);
 			}

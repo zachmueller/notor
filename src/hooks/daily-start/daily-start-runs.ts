@@ -52,7 +52,7 @@ export interface DailyRunTrackerDeps {
 export class DailyRunTracker {
 	/** Live background workflow executions keyed by target key. */
 	private readonly live = new Map<string, WorkflowExecution>();
-	private pollId: ReturnType<typeof setInterval> | null = null;
+	private pollId: number | null = null;
 
 	constructor(private readonly deps: DailyRunTrackerDeps) {}
 
@@ -121,11 +121,11 @@ export class DailyRunTracker {
 	}
 
 	private ensurePolling(): void {
-		if (this.pollId === null) this.pollId = setInterval(() => this.poll(), LIVE_POLL_MS);
+		if (this.pollId === null) this.pollId = window.setInterval(() => this.poll(), LIVE_POLL_MS);
 	}
 
 	private stopPolling(): void {
-		if (this.pollId !== null) clearInterval(this.pollId);
+		if (this.pollId !== null) window.clearInterval(this.pollId);
 		this.pollId = null;
 	}
 }

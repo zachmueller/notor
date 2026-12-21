@@ -76,7 +76,7 @@ export class SettingsPopover {
 
 		this.popoverEl = this.deps.headerEl.createDiv({ cls: "notor-settings-popover" });
 
-		setTimeout(() => {
+		window.setTimeout(() => {
 			this.outsideClickHandler = (e: MouseEvent) => {
 				const target = e.target as Node | null;
 				if (
@@ -583,7 +583,7 @@ class CheckpointModal extends Modal {
 		const diff = this.computeDiff(checkpointLines, currentLines);
 
 		for (const entry of diff) {
-			const lineEl = diffEl.createEl("div", { cls: `notor-diff-line notor-diff-${entry.type}` });
+			const lineEl = diffEl.createDiv({ cls: `notor-diff-line notor-diff-${entry.type}` });
 			const prefix = entry.type === "removed" ? "- " : entry.type === "added" ? "+ " : "  ";
 			lineEl.textContent = prefix + entry.text;
 		}

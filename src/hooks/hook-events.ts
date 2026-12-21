@@ -980,7 +980,7 @@ export async function dispatchOnConversationStart(
 			await Promise.race([
 				extensionAutomations!.execute(automation, automationCtx),
 				new Promise<never>((_, reject) =>
-					setTimeout(() => reject(new Error("timeout")), timeoutMs)
+					window.setTimeout(() => reject(new Error("timeout")), timeoutMs)
 				),
 			]);
 		} catch (e) {

@@ -143,7 +143,7 @@ export class ChatInput {
 
 		// Auto-resize contenteditable div
 		this.textInputEl.addEventListener("paste", () => {
-			setTimeout(() => this.recalcInputHeight(), 0);
+			window.setTimeout(() => this.recalcInputHeight(), 0);
 		});
 		this.textInputEl.addEventListener("input", () => {
 			this.recalcInputHeight();
@@ -204,7 +204,7 @@ export class ChatInput {
 		// Collect all Elements with data-attachment-id at or under a given node.
 		const collectTokenElements = (node: Node): Element[] => {
 			const results: Element[] = [];
-			if (node instanceof Element) {
+			if (node.instanceOf(Element)) {
 				if (node.hasAttribute("data-attachment-id")) results.push(node);
 				node
 					.querySelectorAll("[data-attachment-id]")
@@ -216,7 +216,7 @@ export class ChatInput {
 		// Collect all Elements with data-workflow-path at or under a given node.
 		const collectWorkflowTokenElements = (node: Node): Element[] => {
 			const results: Element[] = [];
-			if (node instanceof Element) {
+			if (node.instanceOf(Element)) {
 				if (node.hasAttribute("data-workflow-path")) results.push(node);
 				node
 					.querySelectorAll("[data-workflow-path]")
@@ -819,7 +819,7 @@ export class ChatInput {
 		const range = sel.getRangeAt(0);
 		range.deleteContents();
 
-		const tokenSpan = document.createElement("span");
+		const tokenSpan = createSpan();
 		tokenSpan.className = "notor-workflow-token";
 		tokenSpan.contentEditable = "false";
 		tokenSpan.setAttribute("data-workflow-path", workflow.file_path);
@@ -894,7 +894,7 @@ export class ChatInput {
 		const range = sel.getRangeAt(0);
 		range.deleteContents();
 
-		const tokenSpan = document.createElement("span");
+		const tokenSpan = createSpan();
 		tokenSpan.className = "notor-wikilink-token";
 		tokenSpan.contentEditable = "false";
 		tokenSpan.setAttribute("data-attachment-id", attachment.id);
@@ -941,7 +941,7 @@ export class ChatInput {
 	private getInputContentExcludingWorkflowToken(): string {
 		let text = "";
 		for (const node of Array.from(this.textInputEl.childNodes)) {
-			if (node instanceof HTMLElement && node.hasAttribute("data-workflow-path")) continue;
+			if (node.instanceOf(HTMLElement) && node.hasAttribute("data-workflow-path")) continue;
 			text += node.textContent ?? "";
 		}
 		return text.trim();
@@ -966,7 +966,7 @@ export class ChatInput {
 		this.sectionSuggest.activate(file, () => this.finalizePlainNote(file));
 
 		// Defer so the current selection/close settles before we reopen.
-		setTimeout(() => {
+		window.setTimeout(() => {
 			if (this.sectionSuggest?.active) {
 				this.textInputEl.dispatchEvent(new Event("input", { bubbles: true }));
 			}

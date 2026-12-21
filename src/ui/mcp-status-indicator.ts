@@ -200,7 +200,7 @@ export class McpStatusIndicator {
 				this.closePopover();
 			}
 		};
-		setTimeout(() => {
+		window.setTimeout(() => {
 			document.addEventListener("click", this.outsideClickHandler!);
 		}, 0);
 	}

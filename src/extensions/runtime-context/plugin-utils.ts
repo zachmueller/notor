@@ -138,7 +138,7 @@ export function buildPluginUtils(ctx: BuilderContext): Pick<ExtensionUtils,
 				for (let attempt = 0; attempt < 10; attempt++) {
 					webviewEl = findWebviewEl(leaf);
 					if (webviewEl) break;
-					await new Promise(r => setTimeout(r, 300));
+					await new Promise(r => window.setTimeout(r, 300));
 				}
 
 				if (!webviewEl) {
@@ -155,7 +155,7 @@ export function buildPluginUtils(ctx: BuilderContext): Pick<ExtensionUtils,
 							new Promise<void>(resolve => {
 								el.addEventListener("dom-ready", () => resolve(), { once: true });
 							}),
-							new Promise<void>(resolve => setTimeout(resolve, 5000)),
+							new Promise<void>(resolve => window.setTimeout(resolve, 5000)),
 						]);
 					}
 				}
@@ -173,7 +173,7 @@ export function buildPluginUtils(ctx: BuilderContext): Pick<ExtensionUtils,
 						new Promise<void>(resolve => {
 							webviewEl.addEventListener("did-finish-load", () => resolve(), { once: true });
 						}),
-						new Promise<void>(resolve => setTimeout(resolve, 10000)),
+						new Promise<void>(resolve => window.setTimeout(resolve, 10000)),
 					]);
 				}
 
@@ -182,10 +182,10 @@ export function buildPluginUtils(ctx: BuilderContext): Pick<ExtensionUtils,
 						const state = await webviewEl.executeJavaScript("document.readyState");
 						if (state === "complete") break;
 					} catch { /* ignore */ }
-					await new Promise(r => setTimeout(r, 500));
+					await new Promise(r => window.setTimeout(r, 500));
 				}
 
-				await new Promise(r => setTimeout(r, 300));
+				await new Promise(r => window.setTimeout(r, 300));
 			},
 
 			persistUrl: async (cId: string, url: string) => {

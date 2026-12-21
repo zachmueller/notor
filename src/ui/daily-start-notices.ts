@@ -80,7 +80,7 @@ export class DailyStartNotices implements DailyStartUi {
 		duration: number,
 		buttons: Array<{ text: string; cta?: boolean; onClick: () => void }>,
 	): Notice {
-		const fragment = document.createDocumentFragment();
+		const fragment = createFragment();
 		const wrapper = fragment.createDiv({ cls: "notor-daily-start-notice" });
 		wrapper.createDiv({ text: message });
 		const row = wrapper.createDiv({ cls: "notor-daily-start-notice-actions" });

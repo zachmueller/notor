@@ -62,7 +62,7 @@ export function renderProviderModelReferenceSection(
 		providerCopyBtn.addEventListener("click", () => {
 			void navigator.clipboard.writeText(providerConfig.type).then(() => {
 				providerCopyBtn.textContent = "Copied";
-				setTimeout(() => {
+				window.setTimeout(() => {
 					providerCopyBtn.textContent = "Copy";
 				}, 1500);
 			});
@@ -127,7 +127,7 @@ function renderModelRefItem(
 	modelCopyBtn.addEventListener("click", () => {
 		void navigator.clipboard.writeText(modelId).then(() => {
 			modelCopyBtn.textContent = "Copied";
-			setTimeout(() => {
+			window.setTimeout(() => {
 				modelCopyBtn.textContent = "Copy";
 			}, 1500);
 		});

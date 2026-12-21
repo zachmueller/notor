@@ -78,7 +78,7 @@ export interface DailyStartDetectorDeps {
 export class DailyStartDetector {
 	readonly runs: DailyRunTracker;
 	private lastCheckAt = Number.NEGATIVE_INFINITY;
-	private retryTimer: ReturnType<typeof setTimeout> | null = null;
+	private retryTimer: number | null = null;
 	/** True while a check / attempt is in flight (serializes firing). */
 	private busy = false;
 	/** Set by `start()`; activity before then is ignored (discovery may be incomplete). */
@@ -280,11 +280,11 @@ export class DailyStartDetector {
 	private scheduleRetry(at: number): void {
 		this.clearRetryTimer();
 		const delay = Math.max(0, at - this.now().getTime());
-		this.retryTimer = setTimeout(() => void this.retry(), delay);
+		this.retryTimer = window.setTimeout(() => void this.retry(), delay);
 	}
 
 	private clearRetryTimer(): void {
-		if (this.retryTimer !== null) clearTimeout(this.retryTimer);
+		if (this.retryTimer !== null) window.clearTimeout(this.retryTimer);
 		this.retryTimer = null;
 	}
 

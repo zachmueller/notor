@@ -18,7 +18,7 @@ export class FindInMessages {
 	private highlightMarks: HTMLElement[] = [];
 	private currentIndex = -1;
 	private query = "";
-	private debounceTimer: ReturnType<typeof setTimeout> | null = null;
+	private debounceTimer: number | null = null;
 	private _isOpen = false;
 
 	constructor(containerEl: HTMLElement, messageListEl: HTMLElement, callbacks: FindCallbacks) {
@@ -119,8 +119,8 @@ export class FindInMessages {
 	// -- Search scheduling ------------------------------------------------------
 
 	private scheduleSearch(): void {
-		if (this.debounceTimer !== null) clearTimeout(this.debounceTimer);
-		this.debounceTimer = setTimeout(() => {
+		if (this.debounceTimer !== null) window.clearTimeout(this.debounceTimer);
+		this.debounceTimer = window.setTimeout(() => {
 			this.debounceTimer = null;
 			this.performSearch();
 		}, 150);

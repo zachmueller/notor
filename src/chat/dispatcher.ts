@@ -304,7 +304,7 @@ export class ToolDispatcher {
 		if (approvalTimeout > 0) {
 			racers.push(
 				new Promise<"timed_out">((resolve) =>
-					setTimeout(() => resolve("timed_out"), approvalTimeout * 1000)
+					window.setTimeout(() => resolve("timed_out"), approvalTimeout * 1000)
 				),
 			);
 		}
