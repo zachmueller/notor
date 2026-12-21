@@ -68,6 +68,9 @@ const context = await esbuild.context({
 		"@lezer/common",
 		"@lezer/highlight",
 		"@lezer/lr",
+		// unzipper (via exceljs) requires this lazily, only inside Open.s3_v3,
+		// which exceljs never calls. Not installed; keep it out of the bundle.
+		"@aws-sdk/client-s3",
 		...builtinModules],
 	format: "cjs",
 	target: "es2018",
